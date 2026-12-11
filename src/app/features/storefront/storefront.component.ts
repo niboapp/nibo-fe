@@ -4,13 +4,14 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SkeletonModule } from 'primeng/skeleton';
 import { StorefrontService } from '../../core/services/storefront.service';
+import { StorefrontHeaderComponent } from '../../shared/components/storefront-header/storefront-header.component';
 import { Organization } from '../../core/models/auth.model';
 import { Product } from '../../core/models/product.model';
 
 @Component({
   selector: 'app-storefront',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, SkeletonModule],
+  imports: [CommonModule, RouterModule, FormsModule, SkeletonModule, StorefrontHeaderComponent],
   templateUrl: './storefront.component.html',
   styleUrls: ['./storefront.component.css'],
 })

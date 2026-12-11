@@ -1,25 +1,5 @@
 <!-- Minimal Storefront Top Bar Navigation -->
-<header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-line">
-  <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
-    <!-- Left: Logo & Direct Store Context -->
-    <div class="flex items-center gap-6">
-      <a class="flex items-center gap-1.5 text-ink group" routerLink="/">
-        <span class="text-xl font-extrabold tracking-tighter">NIBO</span>
-        <span class="w-1.5 h-1.5 rounded-full bg-brand"></span>
-      </a>
-      <div class="hidden sm:flex items-center gap-2 pl-4 border-l border-line text-xs text-ink-2">
-        <span class="text-ink-3">/</span>
-        <span class="font-medium text-ink">{{ username() }}</span>
-      </div>
-    </div>
-
-    <!-- Center Minimal Nav -->
-    <nav class="hidden md:flex items-center gap-8 text-sm">
-      <a class="text-ink-2 hover:text-ink transition-colors" routerLink="/login">Discover</a>
-      <a class="text-brand font-semibold transition-colors" href="javascript:void(0)">Storefronts</a>
-    </nav>
-  </div>
-</header>
+<app-storefront-header [username]="username()"></app-storefront-header>
 
 <main class="w-full pb-16">
   @if (isLoadingOrg()) {
@@ -208,8 +188,9 @@
     } @else {
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
       @for (product of filteredProducts(); track product.id) {
-      <article
-        class="bg-surface rounded-xl border border-line overflow-hidden flex flex-col justify-between group hover:border-ink-3 transition-all duration-300">
+      <article [routerLink]="['/where2buy', username(), 'product', product.id]"
+        [state]="{ product: product, organization: organization() }"
+        class="bg-surface rounded-xl border border-line overflow-hidden flex flex-col justify-between group hover:border-ink-3 transition-all duration-300 cursor-pointer">
         <div>
           <!-- Image Area -->
           <div class="relative w-full aspect-[4/3] bg-stone-50 overflow-hidden flex items-center justify-center">

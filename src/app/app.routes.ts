@@ -75,5 +75,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/storefront/storefront.component').then(m => m.StorefrontComponent)
   },
+  {
+    path: 'where2buy/:username/product/:productId',
+    loadComponent: () =>
+      import('./features/storefront/product-view/product-view.component').then(m => m.StorefrontProductViewComponent)
+  },
   { path: '**', redirectTo: 'login' }
 ];

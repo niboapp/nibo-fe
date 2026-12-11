@@ -1,0 +1,43 @@
+/* Storefront product view */
+:host {
+  display: block;
+  min-height: 100vh;
+  background-color: var(--color-canvas);
+}
+
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Google Maps marker labels */
+::ng-deep .map-store-label,
+.map-store-label {
+  background: #ffffff;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  color: var(--color-ink) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  font-family: var(--font-sans) !important;
+  padding: 4px 8px;
+  white-space: nowrap;
+  width: auto !important;
+}
+
+::ng-deep .map-origin-label,
+.map-origin-label {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  color: var(--color-ink) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  font-family: var(--font-sans) !important;
+  padding: 2px 6px;
+  white-space: nowrap;
+  width: auto !important;
+}
