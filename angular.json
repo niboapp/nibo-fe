@@ -53,8 +53,19 @@
               "outputHashing": "all"
             },
             "staging": {
-              "optimization": false,
-              "extractLicenses": false,
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "1.5MB",
+                  "maximumError": "2MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "8kB",
+                  "maximumError": "16kB"
+                }
+              ],
+              "outputHashing": "all",
               "sourceMap": true,
               "fileReplacements": [
                 {

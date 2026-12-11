@@ -95,6 +95,8 @@ export class AddRetailerComponent implements AfterViewInit {
       name: ['', Validators.required],
       location: ['', Validators.required],
       landmark: [''],
+      state: [''],
+      lga: [''],
       phoneNumber: ['', [
         Validators.required,
         Validators.pattern(/^(070|071|080|081|090|091)\d{8}$/)
@@ -173,7 +175,13 @@ export class AddRetailerComponent implements AfterViewInit {
   onLocationSelected(place: google.maps.places.PlaceResult, index: number): void {
     const row = this.rows.at(index);
     if (row && place.formatted_address) {
-      row.patchValue({ location: place.formatted_address });
+      const component = (type: string): string =>
+        place.address_components?.find(c => c.types.includes(type))?.long_name ?? '';
+      row.patchValue({
+        location: place.formatted_address,
+        state: component('administrative_area_level_1'),
+        lga: component('administrative_area_level_2') || component('locality'),
+      });
       row.get('location')?.markAsDirty();
       row.get('location')?.updateValueAndValidity();
     }
@@ -225,7 +233,7 @@ export class AddRetailerComponent implements AfterViewInit {
 
     const manualRowsValid = this.manualForm.valid;
     const manualRows = manualRowsValid
-      ? (this.rows.value as { name: string; location: string; phoneNumber: string; landmark?: string }[])
+      ? (this.rows.value as { name: string; location: string; phoneNumber: string; landmark?: string; state?: string; lga?: string }[])
       : [];
 
     const selectedChainRows = this.searchResults
@@ -240,7 +248,9 @@ export class AddRetailerComponent implements AfterViewInit {
           name: r.name.trim(),
           location: r.location.trim(),
           phoneNumber: r.phoneNumber.trim(),
-          landmark: r.landmark?.trim() || undefined
+          landmark: r.landmark?.trim() || undefined,
+          state: r.state?.trim() || undefined,
+          lga: r.lga?.trim() || undefined
         }))
     ];
 

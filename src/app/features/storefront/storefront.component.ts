@@ -3,7 +3,10 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SkeletonModule } from 'primeng/skeleton';
+import { Subject } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { StorefrontService } from '../../core/services/storefront.service';
+import { TelemetryService, EVENT } from '../../core/services/telemetry.service';
 import { StorefrontHeaderComponent } from '../../shared/components/storefront-header/storefront-header.component';
 import { Organization } from '../../core/models/auth.model';
 import { Product } from '../../core/models/product.model';
@@ -18,6 +21,8 @@ import { Product } from '../../core/models/product.model';
 export class StorefrontComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private storefrontService = inject(StorefrontService);
+  private telemetry = inject(TelemetryService);
+  private searchTerms$ = new Subject<string>();
 
   // Signals
   username = signal<string>('');
@@ -99,11 +104,25 @@ export class StorefrontComponent implements OnInit {
 
     if (rawUsername) {
       this.loadStorefront(rawUsername);
+      this.telemetry.trackVisit(rawUsername);
     } else {
       this.isLoadingOrg.set(false);
       this.isLoadingProducts.set(false);
       this.orgError.set('No store username provided');
     }
+
+    this.searchTerms$
+      .pipe(debounceTime(800), distinctUntilChanged())
+      .subscribe(query => {
+        if (query.trim().length > 1) {
+          this.telemetry.track(rawUsername, EVENT.PRODUCT_SEARCH, { query: query.trim() });
+        }
+      });
+  }
+
+  onSearchInput(query: string): void {
+    this.searchQuery.set(query);
+    this.searchTerms$.next(query);
   }
 
   loadStorefront(username: string): void {

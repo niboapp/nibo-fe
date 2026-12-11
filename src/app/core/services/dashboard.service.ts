@@ -1,5 +1,8 @@
-import { Injectable } from '@angular/core';
-import { Observable, delay, map, of } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, delay, map, switchMap } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { ApiResponse } from '../models/auth.model';
 import {
   StatMetric, VisitPoint, StateVisit, DemandGapRow,
   ProductPerformanceCard, TrafficSourceSlice, TrafficPerformanceRow, LgaVisit, RetailerDiscoveryRow
@@ -9,77 +12,77 @@ import { NigeriaGeoService } from './nigeria-geo.service';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
+  private http = inject(HttpClient);
+  private baseUrl = `${environment.apiUrl}/v1/telemetry`;
+
   constructor(private productsService: ProductsService, private nigeriaGeo: NigeriaGeoService) {}
 
-  // TODO(backend): replace each `of(...)` with a real HttpClient call.
-  // TODO(backend): GET /dashboard/stats — the five metric definitions are the
-  // contract; a real endpoint fills in value/changePercent
-  getStats(): Observable<StatMetric[]> {
-    return of<StatMetric[]>([
-      { key: 'totalVisits', label: 'Total Visits', value: '0', changePercent: 0, colorClass: 'teal' },
-      { key: 'productViews', label: 'Product Views', value: '0', changePercent: 0, colorClass: 'purple' },
-      { key: 'onlineOrders', label: 'Online Orders', value: '0', changePercent: 0, colorClass: 'green' },
-      { key: 'demandGrowth', label: 'Demand Growth', value: '0%', changePercent: 0, colorClass: 'orange' },
-      { key: 'retailerClicks', label: 'Retailer Clicks', value: '0', changePercent: 0, colorClass: 'blue' },
-    ]).pipe(delay(300));
+  private withDays(days?: number): HttpParams {
+    return days ? new HttpParams().set('days', days) : new HttpParams();
   }
 
-  // TODO(backend): GET /dashboard/visit-trend
-  getVisitTrend(): Observable<VisitPoint[]> {
-    return of([]).pipe(delay(300));
+  getStats(days?: number): Observable<StatMetric[]> {
+    return this.http
+      .get<ApiResponse<StatMetric[]>>(`${this.baseUrl}/stats`, { params: this.withDays(days) })
+      .pipe(map(res => res.data ?? []), delay(300));
   }
 
-  // TODO(backend): GET /dashboard/state-visits — state names must match the
-  // Nigeria topojson's `name` properties (e.g. 'Federal Capital Territory')
-  getStateVisits(): Observable<StateVisit[]> {
-    return of<StateVisit[]>([
-      { state: 'Lagos', visits: 2400 },
-      { state: 'Rivers', visits: 1850 },
-      { state: 'Oyo', visits: 1420 },
-      { state: 'Kano', visits: 1100 },
-      { state: 'Federal Capital Territory', visits: 980 },
-      { state: 'Kaduna', visits: 760 },
-      { state: 'Enugu', visits: 640 },
-      { state: 'Delta', visits: 520 },
-      { state: 'Anambra', visits: 430 },
-      { state: 'Ogun', visits: 380 },
-    ]).pipe(delay(300));
+  getVisitTrend(days?: number): Observable<VisitPoint[]> {
+    return this.http
+      .get<ApiResponse<VisitPoint[]>>(`${this.baseUrl}/visit-trend`, { params: this.withDays(days) })
+      .pipe(map(res => res.data ?? []), delay(300));
   }
 
-  // TODO(backend): GET /dashboard/demand-gap
-  getDemandGap(): Observable<DemandGapRow[]> {
-    return of([]).pipe(delay(300));
+  getStateVisits(days?: number): Observable<StateVisit[]> {
+    return this.http
+      .get<ApiResponse<StateVisit[]>>(`${this.baseUrl}/state-visits`, { params: this.withDays(days) })
+      .pipe(map(res => res.data ?? []), delay(300));
   }
 
-  // TODO(backend): GET /dashboard/product-performance — replace with the dashboard endpoint
+  getDemandGap(days?: number): Observable<DemandGapRow[]> {
+    return this.http
+      .get<ApiResponse<DemandGapRow[]>>(`${this.baseUrl}/demand-gap`, { params: this.withDays(days) })
+      .pipe(map(res => res.data ?? []), delay(300));
+  }
+
+  // TODO(backend): product-performance endpoint not built yet — still a stub
   getProductPerformance(): Observable<ProductPerformanceCard[]> {
     return this.productsService.getProductPerformance();
   }
 
-  // TODO(backend): GET /dashboard/traffic-sources
-  getTrafficSources(): Observable<TrafficSourceSlice[]> {
-    return of([]).pipe(delay(300));
+  getTrafficSources(days?: number): Observable<TrafficSourceSlice[]> {
+    return this.http
+      .get<ApiResponse<TrafficSourceSlice[]>>(`${this.baseUrl}/traffic-sources`, { params: this.withDays(days) })
+      .pipe(map(res => res.data ?? []), delay(300));
   }
 
-  // TODO(backend): GET /dashboard/traffic-performance
-  getTrafficPerformance(): Observable<TrafficPerformanceRow[]> {
-    return of([]).pipe(delay(300));
+  getTrafficPerformance(days?: number): Observable<TrafficPerformanceRow[]> {
+    return this.http
+      .get<ApiResponse<TrafficPerformanceRow[]>>(`${this.baseUrl}/traffic-performance`, { params: this.withDays(days) })
+      .pipe(map(res => res.data ?? []), delay(300));
   }
 
-  // TODO(backend): GET /dashboard/retailer-discovery
-  getRetailerDiscovery(): Observable<RetailerDiscoveryRow[]> {
-    return of([]).pipe(delay(300));
+  getRetailerDiscovery(days?: number): Observable<RetailerDiscoveryRow[]> {
+    return this.http
+      .get<ApiResponse<RetailerDiscoveryRow[]>>(`${this.baseUrl}/retailer-discovery`, { params: this.withDays(days) })
+      .pipe(map(res => res.data ?? []), delay(300));
   }
 
-  // TODO(backend): GET /dashboard/states/:state/lgas — real LGA names from
-  // nigeria-states-lgas.json; visit counts are deterministic placeholders
-  getLgaVisits(state: string): Observable<LgaVisit[]> {
-    return this.nigeriaGeo.getLgaNames(state).pipe(
-      map(names => names.map(lga => ({
-        lga,
-        visits: 40 + ((lga.length * 37) % 700)
-      }))),
-      delay(300)
-    );
+  // Real visit counts merged onto the full LGA list so the drilldown still
+  // renders every LGA (with 0s) rather than only ones that have events
+  getLgaVisits(state: string, days?: number): Observable<LgaVisit[]> {
+    return this.http
+      .get<ApiResponse<LgaVisit[]>>(`${this.baseUrl}/lga-visits`, {
+        params: this.withDays(days).set('state', state),
+      })
+      .pipe(
+        map(res => new Map((res.data ?? []).map(v => [v.lga, v.visits]))),
+        switchMap(counts =>
+          this.nigeriaGeo.getLgaNames(state).pipe(
+            map(names => names.map(lga => ({ lga, visits: counts.get(lga) ?? 0 })))
+          )
+        ),
+        delay(300)
+      );
   }
 }

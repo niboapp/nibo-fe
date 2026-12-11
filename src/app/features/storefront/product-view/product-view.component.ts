@@ -16,6 +16,7 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { Product } from '../../../core/models/product.model';
 import { BuyingOptions, Organization } from '../../../core/models/auth.model';
 import { StorefrontHeaderComponent } from '../../../shared/components/storefront-header/storefront-header.component';
+import { TelemetryService, EVENT } from '../../../core/services/telemetry.service';
 
 interface TravelModeOption {
   mode: google.maps.TravelMode;
@@ -136,6 +137,7 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   private route = inject(ActivatedRoute);
   private ngZone = inject(NgZone);
   private platformId = inject(PLATFORM_ID);
+  private telemetry = inject(TelemetryService);
 
   @ViewChild('mapEl') mapEl?: ElementRef<HTMLElement>;
 
@@ -228,6 +230,18 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
     if (state.organization?.buying_options) {
       this.buyingOptions.set(state.organization.buying_options);
     }
+
+    if (this.username()) {
+      this.telemetry.track(this.username(), EVENT.PRODUCT_VIEW, { productId: this.productId() });
+    }
+  }
+
+  trackBuyClick(): void {
+    this.telemetry.track(this.username(), EVENT.BUY_CTA_CLICK, { productId: this.productId() });
+  }
+
+  trackRetailerClick(): void {
+    this.telemetry.track(this.username(), EVENT.RETAILER_CLICK, { productId: this.productId() });
   }
 
   ngAfterViewInit(): void {

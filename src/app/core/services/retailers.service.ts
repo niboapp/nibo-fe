@@ -36,12 +36,14 @@ export class RetailersService {
   }
 
   // POST /v1/retailers the endpoint accepts an array for bulk adds/imports
-  saveRetailers(rows: { name: string; location: string; phoneNumber: string; landmark?: string }[]): Observable<Retailer[]> {
+  saveRetailers(rows: { name: string; location: string; phoneNumber: string; landmark?: string; state?: string; lga?: string }[]): Observable<Retailer[]> {
     const records = rows.map(row => ({
       name: row.name,
       address: row.location,
       phone_number: row.phoneNumber,
       landmark: row.landmark,
+      state: row.state,
+      lga: row.lga,
     }));
     return this.http
       .post<ApiResponse<RetailerRecord[]>>(this.baseUrl, records)
@@ -94,6 +96,8 @@ function toRetailer(record: RetailerRecord): Retailer {
     location: record.address ?? '',
     phoneNumber: record.phone_number ?? '',
     landmark: record.landmark,
+    state: record.state,
+    lga: record.lga,
     status: record.status ?? 'ACTIVE',
   };
 }

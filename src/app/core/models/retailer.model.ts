@@ -4,6 +4,8 @@ export interface Retailer {
   location: string;
   phoneNumber: string;
   landmark?: string;
+  state?: string;
+  lga?: string;
   status?: string;
 }
 

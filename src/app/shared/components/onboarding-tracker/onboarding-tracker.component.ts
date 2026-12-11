@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ProgressBarModule } from 'primeng/progressbar';
@@ -30,7 +30,14 @@ export interface OnboardingStatus {
     BuyingOptionsModalComponent
   ],
   template: `
-    <div class="card p-6 mb-6">
+    @if (!dismissed) {
+    <div class="card p-6 mb-6 relative">
+      <!-- Dismiss -->
+      <button type="button" (click)="dismiss()" title="Dismiss onboarding tracker"
+              class="absolute top-3 right-3 w-7 h-7 rounded-full flex items-center justify-center text-ink-3 hover:text-ink hover:bg-canvas transition-colors">
+        <i class="pi pi-times text-xs"></i>
+      </button>
+
       <!-- Header row with Progress -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div>
@@ -46,7 +53,7 @@ export interface OnboardingStatus {
           </p>
         </div>
 
-        <div class="sm:text-right min-w-[180px]">
+        <div class="sm:text-right min-w-[180px] sm:pr-5">
           <span class="text-sm font-bold" [ngClass]="status.isUnlocked ? 'text-success' : 'text-brand'">
             {{ status.progressPercent }}% Complete
           </span>
@@ -200,6 +207,7 @@ export interface OnboardingStatus {
         </div>
       </div>
     </div>
+    }
 
     <!-- Buying Options Modal -->
     <app-buying-options-modal
@@ -211,14 +219,18 @@ export interface OnboardingStatus {
   `
 })
 export class OnboardingTrackerComponent implements OnInit {
+  private static readonly DISMISS_KEY = 'nibo_onboarding_tracker_dismissed';
+
   @Input() organization?: Organization | null;
   @Input() productsCount = 0;
   @Input() retailersCount = 0;
   @Output() updated = new EventEmitter<void>();
 
   showBuyingOptionsModal = false;
+  dismissed = false;
 
   private messageService = inject(MessageService);
+  private platformId = inject(PLATFORM_ID);
 
   get status(): OnboardingStatus {
     const org = this.organization;
@@ -261,7 +273,18 @@ export class OnboardingTrackerComponent implements OnInit {
     };
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.dismissed = localStorage.getItem(OnboardingTrackerComponent.DISMISS_KEY) === '1';
+    }
+  }
+
+  dismiss(): void {
+    this.dismissed = true;
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.setItem(OnboardingTrackerComponent.DISMISS_KEY, '1');
+    }
+  }
 
   copyStoreUrl(): void {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
