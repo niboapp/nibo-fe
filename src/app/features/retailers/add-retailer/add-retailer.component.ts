@@ -12,18 +12,31 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { TagModule } from 'primeng/tag';
 import { PageHeaderComponent } from '../../../core/layout/page-header/page-header.component';
 import { MessageService } from 'primeng/api';
-import { RetailersService } from '../../../core/services/retailers.service';
+import { RetailersService, SaveRetailerRow } from '../../../core/services/retailers.service';
 import { RetailerChainResult } from '../../../core/models/retailer-chain-result.model';
 import { GooglePlacesAutocompleteDirective } from '../../../shared/directives/google-places-autocomplete.directive';
+import { ImportRetailersModalComponent } from '../components/import-retailers-modal/import-retailers-modal.component';
 import { NigeriaGeoService } from '../../../core/services/nigeria-geo.service';
 declare var google: any;
+
+// a Google Places pick queued for save
+interface PendingPlace {
+  name: string;
+  address: string;
+  state: string;
+  lga: string;
+  phone: string;
+  placeId: string;
+  lat?: number;
+  lng?: number;
+}
 
 @Component({
   selector: 'app-add-retailer',
   imports: [
     CommonModule, FormsModule, ReactiveFormsModule,
     ButtonModule, IconFieldModule, InputIconModule, InputTextModule, SelectModule, CheckboxModule, TagModule,
-    PageHeaderComponent, GooglePlacesAutocompleteDirective
+    PageHeaderComponent, GooglePlacesAutocompleteDirective, ImportRetailersModalComponent
   ],
   templateUrl: './add-retailer.component.html',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -61,12 +74,14 @@ export class AddRetailerComponent implements AfterViewInit {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   searchTerm = '';
-  selectedPlaceAddress = '';
   stateFilter = 'All States';
   stateOptions = ['All States'];
   searchResults: RetailerChainResult[] = [];
   hasSearched = false;
+  searching = false;
   selectedResultIds = new Set<string>();
+  pendingPlaces: PendingPlace[] = [];
+  showImportModal = false;
 
   manualForm: FormGroup;
   saving = false;
@@ -115,7 +130,9 @@ export class AddRetailerComponent implements AfterViewInit {
   }
 
   searchChains(): void {
+    this.searching = true;
     this.retailersService.searchRetailerChains(this.searchTerm, this.stateFilter).subscribe(results => {
+      this.searching = false;
       this.searchResults = results;
       this.selectedResultIds.clear();
       this.hasSearched = true;
@@ -153,23 +170,54 @@ export class AddRetailerComponent implements AfterViewInit {
   }
 
   // gmp-select hands back a PlacePrediction — toPlace() + fetchFields pulls
-  // the details we care about before using it.
-  async onChainPlaceSelected(event: Event): Promise<void> {
+  // the details we care about, then the place joins the pending queue so the
+  // user can search again and accumulate several before saving.
+  async onPlaceSelected(event: Event): Promise<void> {
     const prediction = (event as unknown as { placePrediction?: google.maps.places.PlacePrediction }).placePrediction;
     if (!prediction) return;
 
     const place = prediction.toPlace();
-    await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+    await place.fetchFields({
+      fields: ['id', 'displayName', 'formattedAddress', 'location', 'addressComponents', 'nationalPhoneNumber']
+    });
 
+    const comp = (type: string): string =>
+      (place.addressComponents as unknown as { types: string[]; longText?: string }[] | undefined)
+        ?.find(c => c.types.includes(type))?.longText ?? '';
     const name = (place.displayName as unknown as { text?: string })?.text
       ?? (place.displayName as unknown as string)
       ?? '';
-    this.searchTerm = name;
-    this.selectedPlaceAddress = place.formattedAddress ?? '';
+    const loc = place.location as unknown as { lat: unknown; lng: unknown } | undefined;
+    const lat = typeof loc?.lat === 'function' ? (loc.lat as () => number)() : (loc?.lat as number | undefined);
+    const lng = typeof loc?.lng === 'function' ? (loc.lng as () => number)() : (loc?.lng as number | undefined);
 
-    // coordinates are available via place.location (LatLng) for future
-    // distance/branch-radius logic
-    this.searchChains();
+    const placeId = place.id ?? '';
+    if (placeId && this.pendingPlaces.some(p => p.placeId === placeId)) {
+      this.clearPlaceSearch();
+      return; // already queued
+    }
+
+    this.pendingPlaces = [...this.pendingPlaces, {
+      name,
+      address: place.formattedAddress ?? '',
+      state: comp('administrative_area_level_1'),
+      lga: comp('administrative_area_level_2') || comp('locality'),
+      phone: normalizeNgPhone((place as unknown as { nationalPhoneNumber?: string }).nationalPhoneNumber ?? ''),
+      placeId,
+      lat, lng,
+    }];
+
+    this.clearPlaceSearch();
+  }
+
+  removePendingPlace(index: number): void {
+    this.pendingPlaces = this.pendingPlaces.filter((_, i) => i !== index);
+  }
+
+  // reset the gmp input so the user can immediately search for the next place
+  private clearPlaceSearch(): void {
+    const el = this.chainPlaceSearch?.nativeElement as (HTMLElement & { value?: string }) | undefined;
+    if (el) el.value = '';
   }
 
   onLocationSelected(place: google.maps.places.PlaceResult, index: number): void {
@@ -207,10 +255,10 @@ export class AddRetailerComponent implements AfterViewInit {
   }
 
   get isFormValid(): boolean {
-    const hasChainSelections = this.selectedResultIds.size > 0;
+    const hasSelections = this.selectedResultIds.size > 0 || this.pendingPlaces.length > 0;
     const manualValid = this.manualForm.valid;
 
-    if (hasChainSelections) {
+    if (hasSelections) {
       const hasAnyManualInput = this.rows.controls.some(row => {
         const val = row.value;
         return !!(val.name?.trim() || val.location?.trim() || val.phoneNumber?.trim() || val.landmark?.trim());
@@ -225,6 +273,15 @@ export class AddRetailerComponent implements AfterViewInit {
     this.router.navigate(['/app/retailers']);
   }
 
+  onImported(count: number): void {
+    this.showImportModal = false;
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Import complete',
+      detail: `${count} retailer${count === 1 ? '' : 's'} imported.`
+    });
+  }
+
   saveRetailers(): void {
     if (!this.isFormValid) {
       this.manualForm.markAllAsTouched();
@@ -236,12 +293,33 @@ export class AddRetailerComponent implements AfterViewInit {
       ? (this.rows.value as { name: string; location: string; phoneNumber: string; landmark?: string; state?: string; lga?: string }[])
       : [];
 
-    const selectedChainRows = this.searchResults
+    const selectedChainRows: SaveRetailerRow[] = this.searchResults
       .filter(r => this.selectedResultIds.has(r.id))
-      .map(r => ({ name: r.name, location: r.address, phoneNumber: '', landmark: '' }));
+      .map(r => ({
+        name: r.name,
+        location: r.address,
+        phoneNumber: r.phone,
+        state: r.state,
+        lga: r.lga,
+        source: 'chain',
+        chainRef: r.ref,
+      }));
 
-    const rowsToSave = [
+    const placeRows: SaveRetailerRow[] = this.pendingPlaces.map(p => ({
+      name: p.name,
+      location: p.address,
+      phoneNumber: p.phone,
+      state: p.state || undefined,
+      lga: p.lga || undefined,
+      source: 'places',
+      placeId: p.placeId || undefined,
+      latitude: p.lat,
+      longitude: p.lng,
+    }));
+
+    const rowsToSave: SaveRetailerRow[] = [
       ...selectedChainRows,
+      ...placeRows,
       ...manualRows
         .filter(r => r.name || r.location || r.phoneNumber)
         .map(r => ({
@@ -250,7 +328,8 @@ export class AddRetailerComponent implements AfterViewInit {
           phoneNumber: r.phoneNumber.trim(),
           landmark: r.landmark?.trim() || undefined,
           state: r.state?.trim() || undefined,
-          lga: r.lga?.trim() || undefined
+          lga: r.lga?.trim() || undefined,
+          source: 'manual' as const
         }))
     ];
 
@@ -272,4 +351,13 @@ export class AddRetailerComponent implements AfterViewInit {
       }
     });
   }
+}
+
+// Places gives "+234 802 123 4567" / "0802..." — normalize to local 11-digit
+// or drop it; unfixable values become empty rather than saved malformed
+function normalizeNgPhone(raw: string): string {
+  const d = raw.replace(/\D/g, '');
+  if (d.startsWith('234')) return '0' + d.slice(3);
+  if (d.length === 10 && '789'.includes(d[0])) return '0' + d;
+  return d.length === 11 && d[0] === '0' ? d : '';
 }

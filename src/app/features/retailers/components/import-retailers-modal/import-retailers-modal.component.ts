@@ -94,7 +94,7 @@ export class ImportRetailersModalComponent {
     }
 
     this.importing = true;
-    this.retailersService.saveRetailers(rows).subscribe({
+    this.retailersService.saveRetailers(rows.map(r => ({ ...r, source: 'csv' as const }))).subscribe({
       next: () => {
         this.importing = false;
         this.visible = false;

@@ -1,24 +1,22 @@
-<app-page-header title="Add Retailers" subtitle="Search for a chain or add manually" [showBack]="true"
+<app-page-header title="Add Retailers" subtitle="Search NIBO's network, Google Places, or add manually" [showBack]="true"
   (back)="goBack()">
-  <p-button label="Import" icon="pi pi-download" [outlined]="true" />
+  <p-button label="Import" icon="pi pi-upload" [outlined]="true" (onClick)="showImportModal = true" />
 </app-page-header>
 
 <div class="card p-6 mb-6">
   <h2 class="text-[15px] font-bold m-0">Search Retailer Chain</h2>
-  <p class="section-sub">Type a retailer name (e.g. "Jendol Supermarket") and filter by state to find all branches</p>
+  <p class="section-sub">Search NIBO's verified retailer network by chain or store name, filter by state</p>
   <div class="flex gap-3 items-start">
-    <gmp-place-autocomplete #chainPlaceSearch class="chain-place-search"
-      placeholder="Search a retailer or address pick a suggestion" (gmp-select)="onChainPlaceSelected($event)">
-    </gmp-place-autocomplete>
+    <input pInputText type="text" placeholder="e.g. &quot;Jendol&quot;, &quot;SPAR&quot;, &quot;MedPlus&quot;" [(ngModel)]="searchTerm"
+           (keydown.enter)="searchChains()" class="flex-1" />
     <p-select [options]="stateOptions" [(ngModel)]="stateFilter" styleClass="w-40" />
-    <p-button label="Search" icon="pi pi-search" (onClick)="searchChains()" />
+    <p-button label="Search" icon="pi pi-search" (onClick)="searchChains()" [loading]="searching" />
   </div>
-  <p *ngIf="selectedPlaceAddress" class="text-xs text-ink-3 mt-2 mb-0">{{ selectedPlaceAddress }}</p>
 
   <div class="mt-5" *ngIf="hasSearched">
     <div class="flex justify-between items-center mb-3 text-[13px] font-semibold">
       <span>
-        {{ searchResults.length }} Searches Found
+        {{ searchResults.length }} Stores Found
         <a *ngIf="searchResults.length" href="javascript:void(0)" class="text-brand font-medium ml-2 no-underline">{{
           selectedResultIds.size }} selected</a>
       </span>
@@ -31,16 +29,47 @@
         class="flex items-center gap-3 px-4 py-3.5 border-b border-line last:border-b-0 cursor-pointer">
         <p-checkbox [ngModel]="isResultSelected(result.id)" [ngModelOptions]="{standalone: true}"
           (ngModelChange)="toggleResult(result.id)" [binary]="true" />
-        <div class="flex-1 flex flex-col">
+        <div class="flex-1 flex flex-col min-w-0">
           <strong class="text-sm">{{ result.name }}</strong>
           <span class="text-xs text-ink-2">{{ result.address }}</span>
         </div>
-        <p-tag [value]="result.state" styleClass="bg-brand-light text-brand" />
+        <p-tag [value]="result.chain" styleClass="bg-brand-light text-brand" />
+        <p-tag [value]="result.state" styleClass="bg-canvas text-ink-2" />
       </label>
     </div>
     <ng-template #noResults>
-      <p class="empty-state">No matching retailer chains found</p>
+      <p class="empty-state">No matching retailer chains found — try Google Places below or add manually</p>
     </ng-template>
+  </div>
+</div>
+
+<div class="card p-6 mb-6">
+  <h2 class="text-[15px] font-bold m-0">Can't find it? Search Google Places</h2>
+  <p class="section-sub">Search Google's business directory — each place you pick is queued below so you can add several before saving</p>
+  <gmp-place-autocomplete #chainPlaceSearch class="chain-place-search"
+    placeholder="Search a business name or address, then pick a suggestion" (gmp-select)="onPlaceSelected($event)">
+  </gmp-place-autocomplete>
+
+  <div class="mt-5" *ngIf="pendingPlaces.length">
+    <div class="flex justify-between items-center mb-3 text-[13px] font-semibold">
+      <span>{{ pendingPlaces.length }} place(s) queued for save</span>
+      <a href="javascript:void(0)" class="text-brand text-[13px] no-underline" (click)="pendingPlaces = []">Clear all</a>
+    </div>
+    <div class="border border-line rounded-xl max-h-[280px] overflow-y-auto">
+      <div *ngFor="let place of pendingPlaces; let i = index"
+        class="flex items-center gap-3 px-4 py-3.5 border-b border-line last:border-b-0">
+        <span class="w-8 h-8 rounded-lg bg-brand-light text-brand flex items-center justify-center shrink-0">
+          <i class="pi pi-map-marker text-sm"></i>
+        </span>
+        <div class="flex-1 flex flex-col min-w-0">
+          <strong class="text-sm">{{ place.name }}</strong>
+          <span class="text-xs text-ink-2 truncate">{{ place.address }}</span>
+        </div>
+        <p-tag *ngIf="place.state" [value]="place.state" styleClass="bg-canvas text-ink-2" />
+        <p-button icon="pi pi-times" [text]="true" severity="secondary" [rounded]="true"
+          (onClick)="removePendingPlace(i)" />
+      </div>
+    </div>
   </div>
 </div>
 
@@ -102,3 +131,5 @@
 <div class="flex justify-end mb-6">
   <p-button label="Save Retailers" icon="pi pi-check" [loading]="saving" [disabled]="!isFormValid || saving" (onClick)="saveRetailers()" />
 </div>
+
+<app-import-retailers-modal *ngIf="showImportModal" (close)="showImportModal = false" (imported)="onImported($event)" />
