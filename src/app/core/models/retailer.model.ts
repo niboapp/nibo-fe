@@ -37,3 +37,14 @@ export interface RetailersPage {
   limit: number;
   skip: number;
 }
+// StorefrontRetailer is the public product-view shape — only fields a map
+// needs; `location.coordinates` is GeoJSON order [lng, lat]
+export interface StorefrontRetailer {
+  _id: string;
+  name?: string;
+  address?: string;
+  phone_number?: string;
+  state?: string;
+  lga?: string;
+  location?: { type: 'Point'; coordinates: [number, number] };
+}

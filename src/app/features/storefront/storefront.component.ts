@@ -37,19 +37,10 @@ export class StorefrontComponent implements OnInit {
   selectedCategory = signal<string>('All');
   searchQuery = signal<string>('');
   selectedSort = signal<string>('highest_rated');
-  inStockOnly = signal<boolean>(false);
-  nafdacOnly = signal<boolean>(false);
 
-  // Distinct categories computed from loaded products
-  categories = computed<string[]>(() => {
-    const set = new Set<string>();
-    for (const p of this.allProducts()) {
-      if (p.category && p.category.trim()) {
-        set.add(p.category.trim());
-      }
-    }
-    return ['All', ...Array.from(set)];
-  });
+  // Distinct product categories for this business — aggregated server-side
+  // from the products collection
+  categories = signal<string[]>([]);
 
   // Filtered & Sorted products
   filteredProducts = computed<Product[]>(() => {
@@ -73,12 +64,7 @@ export class StorefrontComponent implements OnInit {
       );
     }
 
-    // 3. Stock filter
-    if (this.inStockOnly()) {
-      list = list.filter(p => (p.quantity ?? 0) > 0);
-    }
-
-    // 4. Sort
+    // 3. Sort
     switch (this.selectedSort()) {
       case 'price_low':
         list.sort((a, b) => a.retailPrice - b.retailPrice);
@@ -153,18 +139,16 @@ export class StorefrontComponent implements OnInit {
         this.isLoadingProducts.set(false);
       },
     });
+
+    // 3. Load distinct product categories for the filter select
+    this.storefrontService.getStorefrontCategories(username).subscribe({
+      next: cats => this.categories.set(cats),
+      error: () => this.categories.set([]),
+    });
   }
 
   setCategory(category: string): void {
     this.selectedCategory.set(category);
-  }
-
-  toggleInStock(): void {
-    this.inStockOnly.update(v => !v);
-  }
-
-  toggleNafdac(): void {
-    this.nafdacOnly.update(v => !v);
   }
 
   formatPrice(val?: number): string {

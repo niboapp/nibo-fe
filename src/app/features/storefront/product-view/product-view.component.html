@@ -7,7 +7,6 @@
     <nav class="flex items-center gap-2 text-xs text-ink-2">
       <a class="text-brand font-medium hover:text-brand-hover transition-colors"
         [routerLink]="['/where2buy', username()]">Storefront</a>
-      <span class="material-symbols-outlined text-[14px] text-ink-3">chevron_right</span>
       <a class="text-brand font-medium hover:text-brand-hover transition-colors"
         [routerLink]="['/where2buy', username()]">{{ username() }}</a>
       <span class="material-symbols-outlined text-[14px] text-ink-3">chevron_right</span>
@@ -33,8 +32,7 @@
         }
         <span>{{ opt.label }}</span>
       </a>
-      }
-      @empty {
+      } @empty {
       <span class="text-xs text-ink-3">This store has not configured any buying options yet.</span>
       }
     </div>
@@ -59,7 +57,7 @@
       </div>
 
       <div class="p-5">
-        <span class="block text-xs text-ink-2 mb-1">{{ location().storeName }}</span>
+        <span class="block text-xs text-ink-2 mb-1">{{ username() }}</span>
         <div class="flex items-start justify-between gap-4">
           <h1 class="text-2xl font-extrabold tracking-tight text-ink leading-snug">{{ product().name }}</h1>
           <span class="text-xl font-extrabold text-brand shrink-0">{{ formatPrice(product().retailPrice) }}</span>
@@ -80,37 +78,48 @@
             <span class="material-symbols-outlined text-[13px]">qr_code_2</span> Batch #{{ product().batchNumber }}
           </span>
           }
+          @if (reviewStats().total) {
+          <span
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 text-ink-2 text-[11px] font-semibold">
+            <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;">star</span>
+            {{ reviewStats().average | number: '1.0-1' }} ({{ reviewStats().total }} review{{ reviewStats().total === 1 ? '' : 's' }})
+          </span>
+          }
         </div>
       </div>
 
-      <!-- Stock & Reservation Card -->
+      <!-- Selected store card -->
       <div class="p-3">
+        @if (selectedRetailer(); as store) {
         <div class="flex items-start gap-3">
           <div class="w-9 h-9 rounded-lg bg-brand-light text-brand flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-lg">calendar_month</span>
+            <span class="material-symbols-outlined text-lg">storefront</span>
           </div>
-          <div>
+          <div class="min-w-0">
             <h2 class="text-base font-bold text-ink leading-snug">
-              In Stock at {{ location().storeName }} ({{ location().area }})
+              In stock at {{ store.name }}
             </h2>
-            <p class="text-xs text-ink-2 mt-1 leading-relaxed flex items-start gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-success mt-1.5 shrink-0"></span>
-              {{ location().pickupNote }}
-            </p>
+            @if (retailerArea()) {
+            <p class="text-xs text-ink-2 mt-0.5">{{ retailerArea() }}</p>
+            }
           </div>
         </div>
-      
+
         <div class="mt-5 space-y-2 text-xs text-ink-2">
+          @if (store.address) {
           <p class="flex items-center gap-2">
             <span class="material-symbols-outlined text-[16px] text-ink-3">location_on</span>
-            {{ location().address }}
+            {{ store.address }}
           </p>
+          }
+          @if (store.phone_number) {
           <p class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[16px] text-ink-3">schedule</span>
-            Open until {{ location().openUntil }}
+            <span class="material-symbols-outlined text-[16px] text-ink-3">call</span>
+            {{ store.phone_number }}
           </p>
+          }
         </div>
-      
+
         <!-- Directions Link -->
         <div class="mt-6 pt-5 border-t border-line">
           <a [href]="mapsUrl()" target="_blank" rel="noopener" (click)="trackRetailerClick()"
@@ -119,6 +128,19 @@
             <span class="material-symbols-outlined text-sm">open_in_new</span>
           </a>
         </div>
+        } @else {
+        <div class="flex items-start gap-3 py-4">
+          <div class="w-9 h-9 rounded-lg bg-stone-100 text-ink-3 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-lg">storefront</span>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-ink leading-snug">No store locations yet</h2>
+            <p class="text-xs text-ink-2 mt-1 leading-relaxed">
+              This business hasn't mapped its retailers yet. Use the buying options above to order online.
+            </p>
+          </div>
+        </div>
+        }
       </div>
     </article>
 
@@ -142,12 +164,28 @@
           }
         </div>
 
-        <!-- Area chip -->
+        <!-- Store picker — numbers match the map markers -->
+        @if (retailers().length) {
         <div
-          class="absolute top-3 right-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur rounded-full px-3 py-1.5 shadow-sm border border-line text-[11px] font-semibold text-ink">
-          <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
-          {{ location().area }}, Lagos
+          class="absolute top-14 left-3 w-56 max-h-[55%] overflow-y-auto bg-white/95 backdrop-blur rounded-xl shadow-sm border border-line">
+          @for (store of retailers(); track store._id; let i = $index) {
+          <button type="button" (click)="selectRetailer(i)"
+            class="w-full text-left px-3 py-2.5 flex items-start gap-2.5 border-b border-line/70 last:border-0 transition-colors"
+            [class.bg-brand-light]="selectedIndex() === i" [class.hover:bg-canvas]="selectedIndex() !== i">
+            <span
+              class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5"
+              [class.bg-brand]="selectedIndex() === i" [class.text-white]="selectedIndex() === i"
+              [class.bg-stone-200]="selectedIndex() !== i" [class.text-ink-2]="selectedIndex() !== i">
+              {{ i + 1 }}
+            </span>
+            <span class="min-w-0">
+              <span class="block text-xs font-semibold text-ink truncate">{{ store.name }}</span>
+              <span class="block text-[10px] text-ink-2 truncate">{{ store.address }}</span>
+            </span>
+          </button>
+          }
         </div>
+        }
 
         <!-- Directions summary -->
         <div
@@ -178,16 +216,42 @@
           } @else {
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-9 h-9 rounded-lg bg-stone-100 text-ink-3 flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-lg">location_searching</span>
+              <span class="material-symbols-outlined text-lg">
+                {{ routeFailed() ? 'wrong_location' : 'location_searching' }}
+              </span>
             </div>
             <div class="min-w-0">
               <span class="block text-sm font-bold text-ink">
-                {{ originResolved() === false ? 'Location access is off' : 'Locating you…' }}
+                @if (!retailers().length) {
+                  No store locations yet
+                } @else if (routeFailed()) {
+                  Route unavailable
+                } @else if (originResolved() === false) {
+                  Location unavailable
+                } @else if (originResolved() && geocodingStores()) {
+                  Locating stores…
+                } @else if (originResolved() && !selectedRetailer()?.location?.coordinates) {
+                  Store pin unavailable
+                } @else if (originResolved()) {
+                  Finding route…
+                } @else {
+                  Locating you…
+                }
               </span>
               <span class="block text-[11px] text-ink-2">
-                {{ originResolved() === false
-                ? 'Enable location in your browser to get directions to this store.'
-                : 'Finding the fastest route to the store.' }}
+                @if (!retailers().length) {
+                  Check the buying options above to order online.
+                } @else if (routeFailed()) {
+                  We couldn't calculate a route — open this store in Maps instead.
+                } @else if (originResolved() === false) {
+                  Pick a store and open it in Google Maps to navigate there.
+                } @else if (geocodingStores()) {
+                  Resolving store addresses onto the map…
+                } @else if (!selectedRetailer()?.location?.coordinates) {
+                  This store isn't pinned on the map yet — navigate by its address.
+                } @else {
+                  Pick a store to see the fastest route.
+                }
               </span>
             </div>
           </div>
@@ -202,50 +266,120 @@
     </article>
   </section>
 
-  <!-- Verified Product Reviews -->
+  <!-- Product Reviews -->
   <section class="max-w-7xl mx-auto px-6 pt-14 mt-10 border-t border-line">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
       <div>
-        <h2 class="text-2xl font-bold tracking-tight text-ink">Verified Product Reviews</h2>
-        <p class="text-xs text-ink-2 mt-1">Batch-authenticated feedback from verified NIBO storefront buyers.</p>
+        <h2 class="text-2xl font-bold tracking-tight text-ink">Product Reviews</h2>
+        <p class="text-xs text-ink-2 mt-1">
+          @if (reviewStats().total) {
+          {{ reviewStats().average | number: '1.0-1' }} average · {{ reviewStats().total }} review{{ reviewStats().total === 1 ? '' : 's' }} from storefront shoppers.
+          } @else {
+          Feedback from storefront shoppers.
+          }
+        </p>
       </div>
-      <button type="button"
+      <button type="button" (click)="showReviewForm.set(true)"
         class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-white text-xs font-semibold shadow-sm bg-brand hover:bg-brand-hover transition-colors">
         <span class="material-symbols-outlined text-sm">rate_review</span>
-        Write a Verified Review
+        Write a Review
       </button>
     </div>
 
+    @if (reviewsLoading()) {
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      @for (review of reviews(); track review.author) {
+      @for (s of [1, 2, 3]; track s) {
+      <div class="bg-surface border border-line rounded-xl p-5 animate-pulse">
+        <div class="h-3 bg-stone-200 rounded w-24 mb-3"></div>
+        <div class="h-3 bg-stone-200 rounded w-full mb-2"></div>
+        <div class="h-3 bg-stone-200 rounded w-3/4 mb-4"></div>
+        <div class="h-3 bg-stone-200 rounded w-20"></div>
+      </div>
+      }
+    </div>
+    } @else if (reviews().length) {
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      @for (review of reviews(); track review._id) {
       <article class="bg-surface border border-line rounded-xl p-5 flex flex-col justify-between shadow-sm">
         <div>
           <div class="flex items-center justify-between mb-3">
             <div class="flex items-center text-brand">
-              @for (s of stars(review.rating); track s) {
+              @for (s of stars(review.rating ?? 0); track s) {
               <span class="material-symbols-outlined text-[16px]"
                 style="font-variation-settings: 'FILL' 1;">star</span>
               }
-              @for (s of stars(5 - review.rating); track s) {
+              @for (s of stars(5 - (review.rating ?? 0)); track s) {
               <span class="material-symbols-outlined text-[16px] text-line">star</span>
               }
             </div>
-            <span class="text-[10px] font-mono text-ink-2">Batch #{{ review.batch }}</span>
+            <span class="text-[10px] text-ink-3">{{ review.created_at | date: 'mediumDate' }}</span>
           </div>
-          <p class="text-xs text-ink leading-relaxed mb-4">"{{ review.quote }}"</p>
+          <p class="text-xs text-ink leading-relaxed mb-4">"{{ review.comment }}"</p>
         </div>
         <div class="flex items-center justify-between border-t border-line/80 pt-3">
-          <span class="text-xs font-bold text-ink">{{ review.author }}</span>
-          <span
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-success text-[10px] font-semibold">
-            <span class="material-symbols-outlined text-[11px]">check_circle</span> {{ review.badge }}
-          </span>
+          <span class="text-xs font-bold text-ink">{{ review.author || 'Anonymous' }}</span>
         </div>
       </article>
       }
     </div>
+    } @else {
+    <div class="bg-surface border border-line rounded-xl p-8 text-center">
+      <span class="material-symbols-outlined text-4xl text-ink-3">reviews</span>
+      <p class="text-sm font-semibold text-ink mt-3 mb-1">No reviews yet</p>
+      <p class="text-xs text-ink-2">Be the first to share your experience with this product.</p>
+    </div>
+    }
   </section>
 </main>
+
+<!-- Review form modal -->
+@if (showReviewForm()) {
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-4" (click)="showReviewForm.set(false)">
+  <div class="bg-surface rounded-xl border border-line shadow-xl w-full max-w-md p-6" (click)="$event.stopPropagation()">
+    <h3 class="text-base font-bold text-ink mt-0 mb-1">Write a review</h3>
+    <p class="text-xs text-ink-2 mt-0 mb-5">Share your experience with {{ product().name }}.</p>
+
+    <div class="mb-4">
+      <label class="field-label">Your rating</label>
+      <div class="flex items-center gap-1">
+        @for (n of [1, 2, 3, 4, 5]; track n) {
+        <button type="button" (click)="setRating(n)" class="bg-transparent border-0 cursor-pointer p-0.5">
+          <span class="material-symbols-outlined text-2xl"
+            [class.text-brand]="reviewForm.rating >= n" [class.text-line]="reviewForm.rating < n"
+            [style.font-variation-settings]="reviewForm.rating >= n ? '\'FILL\' 1' : '\'FILL\' 0'">star</span>
+        </button>
+        }
+      </div>
+    </div>
+
+    <div class="mb-4">
+      <label class="field-label">Your name <span class="text-ink-3 font-normal">(optional)</span></label>
+      <input type="text" [(ngModel)]="reviewForm.author" maxlength="80" placeholder="e.g. Ada O."
+        class="w-full border border-line rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand" />
+    </div>
+
+    <div class="mb-4">
+      <label class="field-label">Your review</label>
+      <textarea [(ngModel)]="reviewForm.comment" rows="4" maxlength="1000"
+        placeholder="How was the product quality, availability, pickup experience?"
+        class="w-full border border-line rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand resize-none"></textarea>
+    </div>
+
+    <p *ngIf="reviewError()" class="text-xs text-danger mb-3">{{ reviewError() }}</p>
+
+    <div class="flex justify-end gap-3">
+      <button type="button" (click)="showReviewForm.set(false)"
+        class="px-4 py-2.5 rounded-lg border border-line bg-surface text-xs font-semibold text-ink hover:border-ink-3 transition-colors">
+        Cancel
+      </button>
+      <button type="button" (click)="submitReview()" [disabled]="reviewSubmitting()"
+        class="px-4 py-2.5 rounded-lg bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors disabled:opacity-60">
+        {{ reviewSubmitting() ? 'Submitting…' : 'Submit review' }}
+      </button>
+    </div>
+  </div>
+</div>
+}
 
 <!-- Footer -->
 <footer class="w-full bg-surface border-t border-line py-8">

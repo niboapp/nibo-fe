@@ -13,9 +13,14 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { Product } from '../../../core/models/product.model';
 import { BuyingOptions, Organization } from '../../../core/models/auth.model';
+import { StorefrontRetailer } from '../../../core/models/retailer.model';
+import { ReviewRecord } from '../../../core/models/review.model';
 import { StorefrontHeaderComponent } from '../../../shared/components/storefront-header/storefront-header.component';
+import { StorefrontService } from '../../../core/services/storefront.service';
+import { ReviewsService } from '../../../core/services/reviews.service';
 import { TelemetryService, EVENT } from '../../../core/services/telemetry.service';
 
 interface TravelModeOption {
@@ -31,15 +36,6 @@ interface RouteSummary {
   traffic?: string;
 }
 
-interface StockLocation {
-  storeName: string;
-  area: string;
-  address: string;
-  openUntil: string;
-  pickupNote: string;
-  position: { lat: number; lng: number };
-}
-
 interface BuyingOptionLink {
   label: string;
   hint: string;
@@ -47,14 +43,6 @@ interface BuyingOptionLink {
   icon: string;
   iconType: 'pi' | 'material';
   iconClass: string;
-}
-
-interface VerifiedReview {
-  author: string;
-  rating: number;
-  batch: string;
-  quote: string;
-  badge: string;
 }
 
 // Mock product shown when the page is opened directly (no navigation state)
@@ -69,51 +57,6 @@ const MOCK_PRODUCT: Product = {
   category: '450g Family Pack',
 };
 
-const MOCK_LOCATION: StockLocation = {
-  storeName: 'deft-planet Concept Store',
-  area: 'Lekki Phase 1',
-  address: 'Floor G-04, Admiralty Way, Lekki Phase 1, Lagos',
-  openUntil: '8:00 PM',
-  pickupNote: 'Ready for same-day pickup within 30 minutes of reservation.',
-  position: { lat: 6.4358, lng: 3.452 },
-};
-
-const MOCK_BUYING_OPTIONS: BuyingOptions = {
-  whatsapp_number: '+234 801 234 5678',
-  company_website: 'https://deftplanet.ng',
-  ecommerce_stores: [
-    { platform: 'Shopify', url: 'https://deftplanet.myshopify.com' },
-    { platform: 'Bumpa', url: 'https://deftplanet.bumpa.shop' },
-  ],
-};
-
-const MOCK_REVIEWS: VerifiedReview[] = [
-  {
-    author: 'Babajide O.',
-    rating: 5,
-    batch: 'DF-2024',
-    quote:
-      'Picked up two family packs from the Lekki Phase 1 concept store. Crisp texture, rich vanilla-chocolate balance, and the NAFDAC seal was intact.',
-    badge: 'Verified FMCG Purchase',
-  },
-  {
-    author: 'Amina K.',
-    rating: 5,
-    batch: 'DF-2024',
-    quote:
-      'Reserved online and walked into Floor G-04 twenty minutes later. Packaging is pristine and the biscuits taste freshly baked.',
-    badge: 'Verified FMCG Purchase',
-  },
-  {
-    author: 'Tolulope O.',
-    rating: 4,
-    batch: 'DF-2024',
-    quote:
-      'Love that NIBO lets me verify the exact batch serial before heading to the store. Zero guesswork and super smooth pickup.',
-    badge: 'Verified FMCG Purchase',
-  },
-];
-
 // Muted light styling to match the product-view design
 const MAP_STYLES: google.maps.MapTypeStyle[] = [
   { elementType: 'geometry', stylers: [{ color: '#f0efec' }] },
@@ -126,10 +69,12 @@ const MAP_STYLES: google.maps.MapTypeStyle[] = [
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#d7e3ea' }] },
 ];
 
+const PIN_PATH = 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z';
+
 @Component({
   selector: 'app-storefront-product-view',
   standalone: true,
-  imports: [CommonModule, RouterModule, StorefrontHeaderComponent],
+  imports: [CommonModule, RouterModule, FormsModule, StorefrontHeaderComponent],
   templateUrl: './product-view.component.html',
   styleUrls: ['./product-view.component.css'],
 })
@@ -138,6 +83,8 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   private ngZone = inject(NgZone);
   private platformId = inject(PLATFORM_ID);
   private telemetry = inject(TelemetryService);
+  private storefrontService = inject(StorefrontService);
+  private reviewsService = inject(ReviewsService);
 
   @ViewChild('mapEl') mapEl?: ElementRef<HTMLElement>;
 
@@ -145,9 +92,21 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   productId = signal<string>('');
   product = signal<Product>(MOCK_PRODUCT);
 
-  location = signal<StockLocation>(MOCK_LOCATION);
-  reviews = signal<VerifiedReview[]>(MOCK_REVIEWS);
-  buyingOptions = signal<BuyingOptions>(MOCK_BUYING_OPTIONS);
+  retailers = signal<StorefrontRetailer[]>([]);
+  selectedIndex = signal<number>(0);
+  selectedRetailer = computed<StorefrontRetailer | null>(
+    () => this.retailers()[this.selectedIndex()] ?? null
+  );
+
+  reviews = signal<ReviewRecord[]>([]);
+  reviewStats = signal<{ total: number; average: number }>({ total: 0, average: 0 });
+  reviewsLoading = signal<boolean>(true);
+  showReviewForm = signal<boolean>(false);
+  reviewSubmitting = signal<boolean>(false);
+  reviewError = signal<string>('');
+  reviewForm = { author: '', rating: 0, comment: '' };
+
+  buyingOptions = signal<BuyingOptions>({});
 
   buyingOptionLinks = computed<BuyingOptionLink[]>(() => {
     const options = this.buyingOptions();
@@ -196,6 +155,8 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
 
   travelMode = signal<google.maps.TravelMode | ''>('');
   routeSummary = signal<RouteSummary | null>(null);
+  routeFailed = signal<boolean>(false);
+  geocodingStores = signal<boolean>(false);
   originResolved = signal<boolean | null>(null);
 
   travelModeOptions: TravelModeOption[] = [
@@ -208,16 +169,24 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
     () => this.travelModeOptions.find(o => o.mode === this.travelMode())?.icon ?? 'directions_car'
   );
 
-  mapsUrl = computed<string>(
-    () =>
-      'https://www.google.com/maps/dir/?api=1&destination=' +
-      encodeURIComponent(this.location().address)
-  );
+  mapsUrl = computed<string>(() => {
+    const retailer = this.selectedRetailer();
+    const coords = retailer?.location?.coordinates;
+    const destination = coords ? `${coords[1]},${coords[0]}` : (retailer?.address ?? '');
+    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination);
+  });
+
+  retailerArea = computed<string>(() => {
+    const r = this.selectedRetailer();
+    if (!r) return '';
+    return [r.lga, r.state].filter(Boolean).join(', ');
+  });
 
   private map?: google.maps.Map;
   private origin?: google.maps.LatLngLiteral;
   private routeLine?: google.maps.Polyline;
   private originMarker?: google.maps.Marker;
+  private storeMarkers: google.maps.Marker[] = [];
 
   ngOnInit(): void {
     this.username.set(this.route.snapshot.paramMap.get('username') || '');
@@ -226,13 +195,25 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
     const state = history.state as { product?: Product; organization?: Organization };
     if (state.product?.id) {
       this.product.set(state.product);
+    } else if (this.username() && this.productId()) {
+      // cold open via shared link — resolve the product from the public list
+      this.storefrontService.getStorefrontProducts(this.username()).subscribe(products => {
+        const match = products.find(p => p.id === this.productId());
+        if (match) this.product.set(match);
+      });
     }
+
     if (state.organization?.buying_options) {
       this.buyingOptions.set(state.organization.buying_options);
+    } else if (this.username()) {
+      this.storefrontService.getStorefrontOrganization(this.username()).subscribe(org => {
+        if (org?.buying_options) this.buyingOptions.set(org.buying_options);
+      });
     }
 
     if (this.username()) {
       this.telemetry.track(this.username(), EVENT.PRODUCT_VIEW, { productId: this.productId() });
+      this.loadReviews();
     }
   }
 
@@ -241,8 +222,69 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   }
 
   trackRetailerClick(): void {
-    this.telemetry.track(this.username(), EVENT.RETAILER_CLICK, { productId: this.productId() });
+    this.telemetry.track(this.username(), EVENT.RETAILER_CLICK, {
+      productId: this.productId(),
+      retailerId: this.selectedRetailer()?._id,
+    });
   }
+
+  // ------------------------------------------------------------------
+  // Reviews
+  // ------------------------------------------------------------------
+
+  loadReviews(): void {
+    if (!this.productId()) {
+      this.reviewsLoading.set(false);
+      return;
+    }
+    this.reviewsService.getProductReviews(this.username(), this.productId()).subscribe({
+      next: res => {
+        this.reviews.set(res.reviews);
+        this.reviewStats.set({ total: res.total, average: res.average_rating });
+        this.reviewsLoading.set(false);
+      },
+      error: () => this.reviewsLoading.set(false),
+    });
+  }
+
+  setRating(n: number): void {
+    this.reviewForm.rating = n;
+  }
+
+  submitReview(): void {
+    this.reviewError.set('');
+    if (!this.reviewForm.comment.trim() || this.reviewForm.rating < 1) {
+      this.reviewError.set('Pick a star rating and write a short comment.');
+      return;
+    }
+    this.reviewSubmitting.set(true);
+    this.reviewsService
+      .submitReview(this.username(), this.productId(), {
+        author: this.reviewForm.author.trim() || undefined,
+        rating: this.reviewForm.rating,
+        comment: this.reviewForm.comment.trim(),
+      })
+      .subscribe({
+        next: review => {
+          this.reviews.update(list => [review, ...list]);
+          this.reviewStats.update(s => ({
+            total: s.total + 1,
+            average: (s.average * s.total + review.rating!) / (s.total + 1),
+          }));
+          this.reviewSubmitting.set(false);
+          this.showReviewForm.set(false);
+          this.reviewForm = { author: '', rating: 0, comment: '' };
+        },
+        error: err => {
+          this.reviewSubmitting.set(false);
+          this.reviewError.set(err?.error?.message || 'Something went wrong. Please try again.');
+        },
+      });
+  }
+
+  // ------------------------------------------------------------------
+  // Map — store markers for coord'd retailers, pick one, route to it
+  // ------------------------------------------------------------------
 
   ngAfterViewInit(): void {
     if (!isPlatformBrowser(this.platformId)) return;
@@ -254,31 +296,12 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   }
 
   private initMap(): void {
-    const destination = this.location().position;
-
     this.map = new google.maps.Map(this.mapEl!.nativeElement, {
-      center: destination,
-      zoom: 14,
+      center: { lat: 6.5244, lng: 3.3792 }, // Lagos — refit once markers land
+      zoom: 11,
       styles: MAP_STYLES,
       disableDefaultUI: true,
       clickableIcons: false,
-    });
-
-    new google.maps.Marker({
-      map: this.map,
-      position: destination,
-      title: this.location().storeName,
-      icon: {
-        path: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z',
-        fillColor: '#f606ba',
-        fillOpacity: 1,
-        strokeWeight: 0,
-        scale: 1.8,
-        anchor: new google.maps.Point(12, 22),
-        labelOrigin: new google.maps.Point(12, -10),
-      },
-      label: { text: this.location().storeName, className: 'map-store-label' },
-      zIndex: 2,
     });
 
     this.resolveOrigin();
@@ -286,24 +309,165 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
 
   private resolveOrigin(): void {
     if (!navigator.geolocation) {
-      this.originResolved.set(false);
+      this.resolveIpOrigin();
       return;
     }
 
+    let settled = false;
+    const onFail = () => {
+      if (settled) return;
+      settled = true;
+      this.resolveIpOrigin();
+    };
+
     navigator.geolocation.getCurrentPosition(
       pos => {
-        this.ngZone.run(() => {
-          this.origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          this.originResolved.set(true);
-          this.placeOriginMarker();
-          this.setTravelMode(google.maps.TravelMode.DRIVING);
-        });
+        if (settled) return;
+        settled = true;
+        this.ngZone.run(() =>
+          this.useOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+        );
       },
-      () => {
-        this.ngZone.run(() => this.originResolved.set(false));
-      },
+      () => this.ngZone.run(onFail),
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
+
+    // Safety net — some browsers leave both callbacks pending forever while
+    // the permission prompt sits unanswered, which hung the page on
+    // "Locating you…" with no route ever computed.
+    setTimeout(() => this.ngZone.run(onFail), 15000);
+  }
+
+  // Approximate origin from the visitor's IP — same idea as the server-side
+  // telemetry fallback. City-level accuracy is good enough for store routing.
+  private resolveIpOrigin(): void {
+    fetch('https://ipapi.co/json/')
+      .then(r => r.json())
+      .then(d => {
+        const lat = Number(d?.latitude);
+        const lng = Number(d?.longitude);
+        this.ngZone.run(() => {
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            this.useOrigin({ lat, lng });
+          } else {
+            this.originResolved.set(false);
+            this.loadRetailers();
+          }
+        });
+      })
+      .catch(() =>
+        this.ngZone.run(() => {
+          this.originResolved.set(false);
+          this.loadRetailers();
+        })
+      );
+  }
+
+  private useOrigin(origin: google.maps.LatLngLiteral): void {
+    this.origin = origin;
+    this.originResolved.set(true);
+    this.placeOriginMarker();
+    this.loadRetailers(origin);
+  }
+
+  private loadRetailers(origin?: google.maps.LatLngLiteral): void {
+    this.storefrontService.getStorefrontRetailers(this.username(), origin).subscribe(list => {
+      this.ngZone.run(() => {
+        this.retailers.set(list);
+        this.selectedIndex.set(0);
+        this.placeStoreMarkers();
+      });
+      // Retailers saved via CSV/chain import have no coordinates — geocode
+      // their addresses so they still get pins and are routable.
+      this.geocodeMissing().then(() => this.ngZone.run(() => this.routeToSelected()));
+    });
+  }
+
+  // Resolve coordinates for retailers that only carry a text address, via
+  // the Maps Geocoder already loaded with the map JS API.
+  private async geocodeMissing(): Promise<void> {
+    if (!this.map || typeof google === 'undefined') return;
+    const geocoder = new google.maps.Geocoder();
+    const missing = this.retailers()
+      .map((retailer, i) => ({ retailer, i }))
+      .filter(x => !x.retailer.location?.coordinates?.length);
+    if (!missing.length) return;
+
+    this.geocodingStores.set(true);
+    for (const { retailer, i } of missing) {
+      const address = [retailer.address, retailer.lga, retailer.state, 'Nigeria']
+        .filter(Boolean)
+        .join(', ');
+      try {
+        const res = await geocoder.geocode({ address });
+        const loc = res.results[0]?.geometry?.location;
+        if (!loc) continue;
+        const coordinates: [number, number] = [loc.lng(), loc.lat()];
+        this.ngZone.run(() => {
+          this.retailers.update(list => {
+            const copy = [...list];
+            copy[i] = { ...copy[i], location: { type: 'Point', coordinates } };
+            return copy;
+          });
+          this.placeStoreMarkers();
+        });
+      } catch {
+        // ungeocodable address — stays unpinned, still navigable by address
+      }
+    }
+    this.ngZone.run(() => this.geocodingStores.set(false));
+  }
+
+  private routeToSelected(): void {
+    const coords = this.selectedRetailer()?.location?.coordinates;
+    if (this.origin && coords?.length) {
+      this.setTravelMode(this.travelMode() || google.maps.TravelMode.DRIVING);
+    } else {
+      this.fitToStores();
+    }
+  }
+
+  private placeStoreMarkers(): void {
+    this.storeMarkers.forEach(m => m.setMap(null));
+    this.storeMarkers = [];
+
+    this.retailers().forEach((retailer, i) => {
+      const coords = retailer.location?.coordinates;
+      if (!this.map || !coords) return;
+
+      const marker = new google.maps.Marker({
+        map: this.map,
+        position: { lat: coords[1], lng: coords[0] },
+        title: retailer.name,
+        icon: this.pinIcon(i === this.selectedIndex()),
+        label: { text: `${i + 1}`, color: '#ffffff', fontSize: '11px', fontWeight: '700' },
+        zIndex: i === this.selectedIndex() ? 3 : 2,
+      });
+      marker.addListener('click', () => this.ngZone.run(() => this.selectRetailer(i)));
+      this.storeMarkers.push(marker);
+    });
+  }
+
+  private pinIcon(selected: boolean): google.maps.Symbol {
+    return {
+      path: PIN_PATH,
+      fillColor: selected ? '#f606ba' : '#8a8a8a',
+      fillOpacity: 1,
+      strokeWeight: 0,
+      scale: selected ? 1.9 : 1.4,
+      anchor: new google.maps.Point(12, 22),
+      labelOrigin: new google.maps.Point(12, 10),
+    };
+  }
+
+  selectRetailer(index: number): void {
+    this.selectedIndex.set(index);
+    this.routeSummary.set(null);
+    this.routeFailed.set(false);
+    this.routeLine?.setMap(null);
+    this.routeLine = undefined;
+    this.placeStoreMarkers(); // restyle selection
+    this.routeToSelected();
   }
 
   private placeOriginMarker(): void {
@@ -327,13 +491,31 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
     });
   }
 
+  private fitToStores(): void {
+    if (!this.map) return;
+    const bounds = new google.maps.LatLngBounds();
+    let any = false;
+    for (const m of this.storeMarkers) {
+      const pos = m.getPosition();
+      if (pos) {
+        bounds.extend(pos);
+        any = true;
+      }
+    }
+    if (any) {
+      this.map.fitBounds(bounds, { top: 70, bottom: 120, left: 40, right: 40 });
+    }
+  }
+
   setTravelMode(mode: google.maps.TravelMode): void {
     this.travelMode.set(mode);
-    if (!this.origin || !this.map) return;
+    const retailer = this.selectedRetailer();
+    const coords = retailer?.location?.coordinates;
+    if (!this.origin || !this.map || !coords) return;
 
     const request: google.maps.DirectionsRequest = {
       origin: this.origin,
-      destination: this.location().position,
+      destination: { lat: coords[1], lng: coords[0] },
       travelMode: mode,
       ...(mode === google.maps.TravelMode.DRIVING && {
         drivingOptions: { departureTime: new Date() },
@@ -342,10 +524,17 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
 
     new google.maps.DirectionsService().route(request, (result, status) => {
       if (status !== google.maps.DirectionsStatus.OK || !result?.routes.length) {
-        this.ngZone.run(() => this.routeSummary.set(null));
+        console.warn('Directions request failed:', status);
+        this.ngZone.run(() => {
+          this.routeSummary.set(null);
+          this.routeFailed.set(true);
+        });
         return;
       }
-      this.ngZone.run(() => this.renderRoute(result));
+      this.ngZone.run(() => {
+        this.routeFailed.set(false);
+        this.renderRoute(result);
+      });
     });
   }
 
