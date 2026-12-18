@@ -35,6 +35,13 @@ import { AuthService } from '../../services/auth.service';
             <i class="pi pi-th-large"></i>
             <span>Retailers</span>
           </a>
+
+          <a routerLink="/app/team" routerLinkActive #teamLink="routerLinkActive"
+             [ngClass]="teamLink.isActive ? 'bg-brand-light text-brand' : 'text-ink-2 hover:bg-canvas'"
+             class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium no-underline">
+            <i class="pi pi-users"></i>
+            <span>Team</span>
+          </a>
         </nav>
       </div>
 

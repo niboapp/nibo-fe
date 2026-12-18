@@ -41,7 +41,7 @@
       </div>
     </div>
     <div class="flex gap-4">
-      <p-button *ngIf="!isEditing" label="Edit Profile" icon="pi pi-pencil" [outlined]="true"
+      <p-button *ngIf="!isEditing && isOwner" label="Edit Profile" icon="pi pi-pencil" [outlined]="true"
         styleClass="bg-transparent! text-white! border-white!" (onClick)="startEditing()" />
       <p-button label="Change Password" icon="pi pi-lock" [outlined]="true"
         styleClass="bg-transparent! text-white! border-white!" (onClick)="showPasswordModal = true" />
@@ -141,7 +141,7 @@
       <div class="card p-6">
         <div class="flex justify-between items-center mb-3">
           <h2 class="text-[15px] font-bold m-0">Buying Options</h2>
-          <button type="button" (click)="showBuyingOptionsModal = true"
+          <button *ngIf="isOwner" type="button" (click)="showBuyingOptionsModal = true"
             class="bg-transparent border-0 text-brand text-xs font-semibold cursor-pointer hover:underline flex items-center gap-1">
             <i class="pi pi-pencil text-[10px]"></i> Edit
           </button>

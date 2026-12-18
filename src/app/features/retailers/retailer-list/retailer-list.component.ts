@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 import { Subject, debounceTime } from 'rxjs';
 import { Retailer, RetailerStats } from '../../../core/models/retailer.model';
 import { RetailersService } from '../../../core/services/retailers.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { PageHeaderComponent } from '../../../core/layout/page-header/page-header.component';
 import { RetailerViewModalComponent } from '../components/retailer-view-modal/retailer-view-modal.component';
 import { ImportRetailersModalComponent } from '../components/import-retailers-modal/import-retailers-modal.component';
@@ -47,6 +48,9 @@ export class RetailerListComponent implements OnInit {
 
   menuItems: MenuItem[];
 
+  private authService = inject(AuthService);
+  readonly canWrite = this.authService.canWrite;
+
   constructor(
     private retailersService: RetailersService,
     private confirmationService: ConfirmationService,
@@ -55,9 +59,9 @@ export class RetailerListComponent implements OnInit {
   ) {
     this.menuItems = [
       { label: 'View', icon: 'pi pi-eye', command: () => this.selectedRetailer && this.viewRetailer(this.selectedRetailer) },
-      { label: 'Edit', icon: 'pi pi-pencil', command: () => this.selectedRetailer && this.router.navigate(['/app/retailers', this.selectedRetailer.id, 'edit']) },
-      { label: 'Deactivate', icon: 'pi pi-power-off', command: () => this.selectedRetailer && this.toggleStatus(this.selectedRetailer) },
-      { label: 'Delete', icon: 'pi pi-trash', command: () => this.selectedRetailer && this.requestDelete(this.selectedRetailer.id) }
+      { label: 'Edit', icon: 'pi pi-pencil', visible: this.canWrite(), command: () => this.selectedRetailer && this.router.navigate(['/app/retailers', this.selectedRetailer.id, 'edit']) },
+      { label: 'Deactivate', icon: 'pi pi-power-off', visible: this.canWrite(), command: () => this.selectedRetailer && this.toggleStatus(this.selectedRetailer) },
+      { label: 'Delete', icon: 'pi pi-trash', visible: this.canWrite(), command: () => this.selectedRetailer && this.requestDelete(this.selectedRetailer.id) }
     ];
   }
 

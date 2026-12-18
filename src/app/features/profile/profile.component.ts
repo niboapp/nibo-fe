@@ -38,6 +38,12 @@ export class ProfileComponent implements OnInit {
     return this.authService.currentUser();
   }
 
+  // business profile & buying options are owner-editable only — teammates
+  // still see the page and can change their own password
+  get isOwner() {
+    return this.authService.isOwner();
+  }
+
   constructor(
     private profileService: ProfileService,
     private messageService: MessageService,

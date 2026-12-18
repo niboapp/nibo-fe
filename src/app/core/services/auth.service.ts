@@ -1,4 +1,4 @@
-import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
 import { Observable, map } from 'rxjs';
@@ -14,6 +14,12 @@ export class AuthService {
   private readonly userKey = 'nibo_user';
 
   readonly currentUser = signal<AuthUser | null>(this.readStoredUser());
+
+  // role helpers — mirror the backend middleware tiers:
+  // writers mutate products/retailers/team, only the owner edits the org profile
+  readonly role = computed(() => this.currentUser()?.user_type ?? '');
+  readonly isOwner = computed(() => this.role() === 'OWNER');
+  readonly canWrite = computed(() => ['OWNER', 'EDITOR', 'ADMIN'].includes(this.role()));
 
   get token(): string | null {
     return this.isBrowser ? localStorage.getItem(this.tokenKey) : null;

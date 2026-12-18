@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,6 +16,7 @@ import { Subject, debounceTime } from 'rxjs';
 import { Product } from '../../../core/models/product.model';
 import { ProductPerformanceCard } from '../../../core/models/dashboard.model';
 import { ProductsService, ProductStats } from '../../../core/services/products.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { PageHeaderComponent } from '../../../core/layout/page-header/page-header.component';
 import { ProductViewModalComponent } from '../components/product-view-modal/product-view-modal.component';
 
@@ -57,6 +58,9 @@ export class ProductListComponent implements OnInit {
 
   menuItems: MenuItem[];
 
+  private authService = inject(AuthService);
+  readonly canWrite = this.authService.canWrite;
+
   constructor(
     private productsService: ProductsService,
     private confirmationService: ConfirmationService,
@@ -66,8 +70,8 @@ export class ProductListComponent implements OnInit {
   ) {
     this.menuItems = [
       { label: 'View', icon: 'pi pi-eye', command: () => this.selectedProduct && this.viewProduct(this.selectedProduct) },
-      { label: 'Edit', icon: 'pi pi-pencil', command: () => this.selectedProduct && this.router.navigate(['/app/products', this.selectedProduct.id, 'edit']) },
-      { label: 'Delete', icon: 'pi pi-trash', command: () => this.selectedProduct && this.requestDelete(this.selectedProduct.id) }
+      { label: 'Edit', icon: 'pi pi-pencil', visible: this.canWrite(), command: () => this.selectedProduct && this.router.navigate(['/app/products', this.selectedProduct.id, 'edit']) },
+      { label: 'Delete', icon: 'pi pi-trash', visible: this.canWrite(), command: () => this.selectedProduct && this.requestDelete(this.selectedProduct.id) }
     ];
   }
 

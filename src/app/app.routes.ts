@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
+import { writerGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'login', pathMatch: 'full' },
@@ -19,6 +20,11 @@ export const routes: Routes = [
       import('./features/auth/forgot-password/forgot-password.component').then(m => m.ForgotPasswordComponent)
   },
   {
+    path: 'accept-invite',
+    loadComponent: () =>
+      import('./features/auth/accept-invite/accept-invite.component').then(m => m.AcceptInviteComponent)
+  },
+  {
     path: 'app',
     component: MainLayoutComponent,
     children: [
@@ -35,11 +41,13 @@ export const routes: Routes = [
       },
       {
         path: 'products/add',
+        canActivate: [writerGuard],
         loadComponent: () =>
           import('./features/products/add-product/add-product.component').then(m => m.AddProductComponent)
       },
       {
         path: 'products/:id/edit',
+        canActivate: [writerGuard],
         loadComponent: () =>
           import('./features/products/add-product/add-product.component').then(m => m.AddProductComponent)
       },
@@ -50,13 +58,20 @@ export const routes: Routes = [
       },
       {
         path: 'retailers/add',
+        canActivate: [writerGuard],
         loadComponent: () =>
           import('./features/retailers/add-retailer/add-retailer.component').then(m => m.AddRetailerComponent)
       },
       {
         path: 'retailers/:id/edit',
+        canActivate: [writerGuard],
         loadComponent: () =>
           import('./features/retailers/edit-retailer/edit-retailer.component').then(m => m.EditRetailerComponent)
+      },
+      {
+        path: 'team',
+        loadComponent: () =>
+          import('./features/teams/team-list/team-list.component').then(m => m.TeamListComponent)
       },
       {
         path: 'profile',

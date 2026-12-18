@@ -1,5 +1,5 @@
 <app-page-header title="My Products" subtitle="Manage and edit existing product details">
-  <p-button label="Add Product" icon="pi pi-plus" routerLink="/app/products/add" />
+  <p-button *ngIf="canWrite()" label="Add Product" icon="pi pi-plus" routerLink="/app/products/add" />
 </app-page-header>
 
 <div class="flex gap-4 mb-6">
