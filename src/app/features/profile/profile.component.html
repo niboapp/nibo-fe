@@ -124,21 +124,8 @@
         </div>
       </div>
 
-      <div class="card p-6 mt-6">
-        <h2 class="text-[15px] font-bold mb-4 mt-0">Product Categories</h2>
-        <div *ngIf="!isEditing" class="flex flex-wrap gap-2.5">
-          <p-tag *ngFor="let category of profile.productCategories" [value]="category"
-            styleClass="bg-brand-light text-brand" />
-          <span *ngIf="!profile.productCategories?.length" class="text-xs text-ink-3">No categories assigned yet</span>
-        </div>
-        <p-chips *ngIf="isEditing" [(ngModel)]="editableProfile.productCategories" styleClass="w-full"
-          inputStyleClass="w-full" />
-      </div>
-    </div>
-
-    <div class="flex flex-col gap-6">
       <!-- Buying Options Summary Card -->
-      <div class="card p-6">
+      <div class="card p-6 mt-6">
         <div class="flex justify-between items-center mb-3">
           <h2 class="text-[15px] font-bold m-0">Buying Options</h2>
           <button *ngIf="isOwner" type="button" (click)="showBuyingOptionsModal = true"
@@ -160,8 +147,7 @@
                   }}</span>
               </div>
             </div>
-            <span *ngIf="profile.buyingOptions?.whatsapp_number"
-              class="text-[11px] font-semibold text-success">Active</span>
+            <span *ngIf="profile.buyingOptions?.whatsapp_number" class="text-[11px] font-semibold text-success">Active</span>
             <span *ngIf="!profile.buyingOptions?.whatsapp_number" class="text-[11px] text-ink-3">Optional</span>
           </div>
 
@@ -176,32 +162,55 @@
                   profile.buyingOptions?.company_website || 'Not configured' }}</span>
               </div>
             </div>
-            <span *ngIf="profile.buyingOptions?.company_website"
-              class="text-[11px] font-semibold text-success">Active</span>
+            <span *ngIf="profile.buyingOptions?.company_website" class="text-[11px] font-semibold text-success">Active</span>
             <span *ngIf="!profile.buyingOptions?.company_website" class="text-[11px] text-ink-3">Optional</span>
           </div>
 
-          <div class="flex items-center justify-between p-3 rounded-lg bg-canvas border border-line">
-            <div class="flex items-center gap-2.5">
-              <span class="w-7 h-7 rounded-md bg-purple-100 text-purple-700 flex items-center justify-center text-xs">
-                <i class="pi pi-shopping-bag"></i>
-              </span>
-              <div>
-                <span class="text-xs font-semibold block text-ink">E-Commerce Stores</span>
-                <span class="text-[11px] text-ink-2">
-                  {{ profile.buyingOptions?.ecommerce_stores?.length ? profile.buyingOptions?.ecommerce_stores?.length +
-                  ' store(s) linked' : 'No stores linked' }}
+          <div class="p-3 rounded-lg bg-canvas border border-line">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-md bg-purple-100 text-purple-700 flex items-center justify-center text-xs">
+                  <i class="pi pi-shopping-bag"></i>
                 </span>
+                <div>
+                  <span class="text-xs font-semibold block text-ink">E-Commerce Stores</span>
+                  <span class="text-[11px] text-ink-2">
+                    {{ profile.buyingOptions?.ecommerce_stores?.length ? profile.buyingOptions?.ecommerce_stores?.length +
+                    ' store(s) linked' : 'No stores linked' }}
+                  </span>
+                </div>
               </div>
+              <span *ngIf="profile.buyingOptions?.ecommerce_stores?.length"
+                class="text-[11px] font-semibold text-success">Active</span>
+              <span *ngIf="!profile.buyingOptions?.ecommerce_stores?.length" class="text-[11px] text-ink-3">Optional</span>
             </div>
-            <span *ngIf="profile.buyingOptions?.ecommerce_stores?.length"
-              class="text-[11px] font-semibold text-success">Active</span>
-            <span *ngIf="!profile.buyingOptions?.ecommerce_stores?.length"
-              class="text-[11px] text-ink-3">Optional</span>
+
+            <div *ngIf="profile.buyingOptions?.ecommerce_stores?.length" class="mt-2.5 flex flex-col gap-1.5">
+              <a *ngFor="let store of profile.buyingOptions?.ecommerce_stores"
+                 [href]="store.url" target="_blank" rel="noopener"
+                 class="flex items-center gap-2 pl-9 group">
+                <span class="text-[11px] font-semibold text-ink w-24 shrink-0">{{ store.platform || 'Store' }}</span>
+                <span class="text-[11px] text-brand truncate group-hover:underline">{{ store.url }}</span>
+                <i class="pi pi-external-link text-[9px] text-ink-3 shrink-0"></i>
+              </a>
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- <div class="card p-6 mt-6">
+        <h2 class="text-[15px] font-bold mb-4 mt-0">Product Categories</h2>
+        <div *ngIf="!isEditing" class="flex flex-wrap gap-2.5">
+          <p-tag *ngFor="let category of profile.productCategories" [value]="category"
+            styleClass="bg-brand-light text-brand" />
+          <span *ngIf="!profile.productCategories?.length" class="text-xs text-ink-3">No categories assigned yet</span>
+        </div>
+        <p-chips *ngIf="isEditing" [(ngModel)]="editableProfile.productCategories" styleClass="w-full"
+          inputStyleClass="w-full" />
+      </div> -->
+    </div>
+
+    <div class="flex flex-col gap-6">
       <!-- Public Links Card -->
       <div class="card p-6">
         <h2 class="text-[15px] font-bold mb-4 mt-0">Your Public Links</h2>
