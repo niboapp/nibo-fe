@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { SelectModule } from 'primeng/select';
-import { ButtonModule } from 'primeng/button';
+import { DatePickerModule } from 'primeng/datepicker';
 import { TableModule } from 'primeng/table';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -17,22 +17,22 @@ import { VisitsChartComponent } from './components/visits-chart/visits-chart.com
 import { DonutChartComponent } from './components/donut-chart/donut-chart.component';
 import { GeoDemandComponent } from './components/geo-demand/geo-demand.component';
 import { OnboardingTrackerComponent } from '../../shared/components/onboarding-tracker/onboarding-tracker.component';
-import { DashboardService } from '../../core/services/dashboard.service';
-import { NigeriaGeoService } from '../../core/services/nigeria-geo.service';
+import { DashboardService, DashWindow } from '../../core/services/dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ProductsService } from '../../core/services/products.service';
 import { RetailersService } from '../../core/services/retailers.service';
 import { orgCompleteness } from '../../core/services/profile.service';
 import {
   StatMetric, VisitPoint, StateVisit, DemandGapRow,
-  ProductPerformanceCard, TrafficSourceSlice, TrafficPerformanceRow, LgaVisit, RetailerDiscoveryRow
+  ProductPerformanceCard, TrafficSourceSlice, TrafficPerformanceRow, LgaVisit, RetailerDiscoveryRow,
+  CountryVisit
 } from '../../core/models/dashboard.model';
 
 @Component({
   selector: 'app-dashboard',
   imports: [
     CommonModule, FormsModule, RouterLink,
-    SelectModule, ButtonModule, TableModule, ProgressBarModule, SkeletonModule,
+    SelectModule, DatePickerModule, TableModule, ProgressBarModule, SkeletonModule,
     PageHeaderComponent, StatCardComponent, VisitsChartComponent, DonutChartComponent, GeoDemandComponent,
     OnboardingTrackerComponent
   ],
@@ -43,6 +43,7 @@ export class DashboardComponent implements OnInit {
   stats: StatMetric[] = [];
   visitTrend: VisitPoint[] = [];
   stateVisits: StateVisit[] = [];
+  countryVisits: CountryVisit[] = [];
   demandGap: DemandGapRow[] = [];
   productPerformance: ProductPerformanceCard[] = [];
   trafficSources: TrafficSourceSlice[] = [];
@@ -51,17 +52,15 @@ export class DashboardComponent implements OnInit {
   lgaVisits: LgaVisit[] = [];
   drilldownState: string | null = null;
   showClicks = true;
-  granularity = 'Daily';
+  granularity = 'Weekly';
 
   readonly granularityOptions = ['Daily', 'Weekly', 'Monthly'];
 
-  dateRange = 'Last 30 days';
-  stateFilter = 'All States';
-  lgaFilter = 'LGA';
-
-  readonly dateRangeOptions = ['Last 7 days', 'Last 14 days', 'Last 30 days', 'Last 60 days', 'Last 90 days'];
-  stateOptions = ['All States'];
-  lgaOptions = ['LGA'];
+  // custom range from the calendar picker — undefined means the backend
+  // default window (last 30 days)
+  rangeDates: Date[] | null = null;
+  rangeWindow?: DashWindow;
+  readonly today = new Date();
 
   profileCompleteness = 0;
   productsCount = 0;
@@ -73,7 +72,6 @@ export class DashboardComponent implements OnInit {
 
   constructor(
     private dashboardService: DashboardService,
-    private nigeriaGeo: NigeriaGeoService,
     private authService: AuthService,
     private productsService: ProductsService,
     private retailersService: RetailersService,
@@ -82,25 +80,28 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.refreshTrackerData();
+    this.loadData();
+  }
 
-    this.nigeriaGeo.getStateNames().subscribe(names => {
-      this.stateOptions = ['All States', ...names];
-    });
-
+  loadData(): void {
+    this.loading = true;
+    const w = this.rangeWindow;
     forkJoin({
-      stats: this.dashboardService.getStats(),
-      visitTrend: this.dashboardService.getVisitTrend(),
-      stateVisits: this.dashboardService.getStateVisits(),
-      demandGap: this.dashboardService.getDemandGap(),
-      productPerformance: this.dashboardService.getProductPerformance(),
-      trafficSources: this.dashboardService.getTrafficSources(),
-      trafficPerformance: this.dashboardService.getTrafficPerformance(),
-      retailerDiscovery: this.dashboardService.getRetailerDiscovery(),
+      stats: this.dashboardService.getStats(w),
+      visitTrend: this.dashboardService.getVisitTrend(w),
+      stateVisits: this.dashboardService.getStateVisits(w),
+      countryVisits: this.dashboardService.getCountryVisits(w),
+      demandGap: this.dashboardService.getDemandGap(w),
+      productPerformance: this.dashboardService.getProductPerformance(w),
+      trafficSources: this.dashboardService.getTrafficSources(w),
+      trafficPerformance: this.dashboardService.getTrafficPerformance(w),
+      retailerDiscovery: this.dashboardService.getRetailerDiscovery(w),
     }).subscribe({
       next: (result) => {
         this.stats = result.stats;
         this.visitTrend = result.visitTrend;
         this.stateVisits = result.stateVisits;
+        this.countryVisits = result.countryVisits;
         this.demandGap = result.demandGap;
         this.productPerformance = result.productPerformance;
         this.trafficSources = result.trafficSources;
@@ -121,27 +122,33 @@ export class DashboardComponent implements OnInit {
 
   onSelectState(state: string): void {
     this.drilldownState = state;
-    this.dashboardService.getLgaVisits(state).subscribe(data => (this.lgaVisits = data));
+    this.dashboardService.getLgaVisits(state, this.rangeWindow).subscribe(data => (this.lgaVisits = data));
   }
 
-  onStateFilterChange(state: string): void {
-    this.lgaFilter = 'LGA';
-    if (state === 'All States') {
-      this.lgaOptions = ['LGA'];
-      return;
-    }
-    this.nigeriaGeo.getLgaNames(state).subscribe(names => {
-      this.lgaOptions = ['LGA', ...names];
-    });
+  // both ends picked — apply the range to every telemetry call
+  onRangeChange(): void {
+    const [from, to] = this.rangeDates ?? [];
+    if (!from || !to) return;
+    this.rangeWindow = { from: this.ymd(from), to: this.ymd(to) };
+    this.loadData();
+  }
+
+  onRangeClear(): void {
+    this.rangeDates = null;
+    this.rangeWindow = undefined;
+    this.loadData();
+  }
+
+  // local YYYY-MM-DD — toISOString would shift the day in non-UTC timezones
+  private ymd(d: Date): string {
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${day}`;
   }
 
   onClearDrilldown(): void {
     this.drilldownState = null;
     this.lgaVisits = [];
-  }
-
-  exportData(): void {
-    // TODO(backend): trigger export endpoint / CSV generation
   }
 
   refreshTrackerData(): void {

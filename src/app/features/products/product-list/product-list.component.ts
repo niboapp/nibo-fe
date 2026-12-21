@@ -40,13 +40,14 @@ export class ProductListComponent implements OnInit {
   loadingProducts = true;
   skeletonRows: Product[] = new Array(5).fill({} as Product);
   performanceCards: ProductPerformanceCard[] = [];
+  loadingPerformance = true;
 
   searchTerm = '';
 
   productPageSize = 5;
   productFirst = 0;
 
-  performancePageSize = 6;
+  performancePageSize = 9;
   performanceFirst = 0;
 
   activeTab: ProductTab = 'list';
@@ -83,7 +84,13 @@ export class ProductListComponent implements OnInit {
     });
     this.loadProducts();
     this.loadStats();
-    this.productsService.getProductPerformance().subscribe(data => (this.performanceCards = data));
+    this.productsService.getProductPerformance().subscribe({
+      next: data => {
+        this.performanceCards = data;
+        this.loadingPerformance = false;
+      },
+      error: () => (this.loadingPerformance = false)
+    });
     this.searchChanged.pipe(debounceTime(350)).subscribe(() => {
       this.productFirst = 0;
       this.performanceFirst = 0;

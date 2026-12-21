@@ -18,6 +18,7 @@
         <th>Rating</th>
         <th>Review</th>
         <th>Reviewer</th>
+        <th>Email</th>
         <th>Date</th>
       </tr>
     </ng-template>
@@ -46,7 +47,11 @@
         </td>
         <td>
           <p-skeleton *ngIf="loading" width="5rem" height="1rem" />
-          <ng-container *ngIf="!loading">{{ review.author || 'Anonymous' }}</ng-container>
+          <ng-container *ngIf="!loading">{{ review.author || '—' }}</ng-container>
+        </td>
+        <td>
+          <p-skeleton *ngIf="loading" width="7rem" height="1rem" />
+          <ng-container *ngIf="!loading">{{ review.email || '—' }}</ng-container>
         </td>
         <td>
           <p-skeleton *ngIf="loading" width="5rem" height="1rem" />
@@ -56,7 +61,7 @@
     </ng-template>
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td colspan="5" class="empty-state-rich">
+        <td colspan="6" class="empty-state-rich">
           <span class="empty-title">No reviews yet</span>
           <span class="empty-hint">Reviews customers leave on your storefront will appear here</span>
         </td>

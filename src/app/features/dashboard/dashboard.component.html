@@ -1,7 +1,8 @@
 <app-page-header title="Overview" subtitle="Demand & distribution intelligence">
-  <p-select [options]="dateRangeOptions" [(ngModel)]="dateRange" styleClass="w-36" />
-  <p-select [options]="stateOptions" [(ngModel)]="stateFilter" (ngModelChange)="onStateFilterChange($event)" styleClass="w-32" />
-  <p-button label="Export" icon="pi pi-download" (onClick)="exportData()" />
+  <p-datepicker [(ngModel)]="rangeDates" selectionMode="range" [readonlyInput]="true"
+    [maxDate]="today" [numberOfMonths]="2" [showClear]="true" dateFormat="d M y"
+    placeholder="Last 30 days" inputId="dash-range" styleClass="w-64"
+    (ngModelChange)="onRangeChange()" (onClear)="onRangeClear()" />
 </app-page-header>
 
 <app-onboarding-tracker
@@ -26,9 +27,10 @@
 
 <div class="card p-6 mb-6">
   <h2 class="text-[15px] font-bold m-0">Geographic Demand</h2>
-  <p class="section-sub">State-level visit activity</p>
+  <p class="section-sub">Where your storefront visitors come from — click a country, then a state</p>
   <p-skeleton *ngIf="loading" height="260px" borderRadius="12px" />
   <app-geo-demand *ngIf="!loading"
+    [countryVisits]="countryVisits"
     [stateVisits]="stateVisits"
     [lgaVisits]="lgaVisits"
     [drilldownState]="drilldownState"
@@ -42,19 +44,19 @@
     <div class="flex justify-between items-start mb-4">
       <div>
         <h2 class="text-[15px] font-bold m-0">Total Visits Over Time</h2>
-        <p class="section-sub">Interest → Action relationship</p>
+        <p class="section-sub">Storefront visits vs retailer visits</p>
       </div>
       <div class="flex gap-3 items-center">
         <button type="button" (click)="showClicks = !showClicks"
                 class="px-4 py-2 rounded-lg border text-[13px] font-medium cursor-pointer bg-surface"
                 [ngClass]="showClicks ? 'border-[#F79009] text-[#F79009]' : 'border-line text-ink-3'">
-          Retailer Clicks
+          Retailer Visits
         </button>
         <p-select [options]="granularityOptions" [(ngModel)]="granularity" styleClass="w-28" />
       </div>
     </div>
     <p-skeleton *ngIf="loading" height="300px" borderRadius="12px" />
-    <app-visits-chart *ngIf="!loading" [data]="visitTrend" [showClicks]="showClicks" />
+    <app-visits-chart *ngIf="!loading" [data]="visitTrend" [showClicks]="showClicks" [granularity]="granularity" />
   </div>
 
   <div class="card p-6">
@@ -63,7 +65,6 @@
         <h2 class="text-[15px] font-bold m-0">Distribution Gap Analysis</h2>
         <p class="section-sub">High demand + low retailers = expansion opportunity</p>
       </div>
-      <p-select [options]="lgaOptions" [(ngModel)]="lgaFilter" styleClass="w-32" />
     </div>
     <ng-container *ngIf="loading">
       <p-skeleton *ngFor="let _ of [1,2,3,4]" height="2.25rem" styleClass="mb-3 block" />
@@ -116,8 +117,7 @@
       <div *ngIf="!p.imageUrl" class="w-8 h-8 rounded-lg bg-brand-light mb-3"></div>
       <h3 class="text-sm font-medium mb-2.5">{{ p.name }}</h3>
       <div class="flex justify-between text-xs text-ink-2 py-1"><span>Total Visits</span><span class="text-ink font-medium">{{ p.totalVisits | number }}</span></div>
-      <div class="flex justify-between text-xs text-ink-2 py-1"><span>Coverage</span><span class="text-ink font-medium">{{ p.coveragePercent }}%</span></div>
-      <div class="flex justify-between text-xs text-ink-2 py-1"><span>Growth</span><span class="text-success font-medium">+{{ p.growthPercent }}%</span></div>
+      <div class="flex justify-between text-xs text-ink-2 py-1"><span>Growth</span><span class="font-medium" [ngClass]="p.growthPercent >= 0 ? 'text-success' : 'text-danger'">{{ p.growthPercent >= 0 ? '+' : '' }}{{ p.growthPercent }}%</span></div>
       <div class="flex justify-between text-xs text-ink-2 py-1"><span>Product Views</span><span class="text-ink font-medium">{{ p.productViews | number }}</span></div>
     </div>
     <div *ngIf="!loading && !productPerformance.length" class="empty-state-rich w-full">

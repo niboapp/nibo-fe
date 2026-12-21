@@ -64,14 +64,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 mt-4">
-          <span
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-success text-[11px] font-semibold">
-            <span class="material-symbols-outlined text-[13px]">verified</span> 100% Genuine
-          </span>
-          <span
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-success text-[11px] font-semibold">
-            <span class="material-symbols-outlined text-[13px]">health_and_safety</span> NAFDAC Verified
-          </span>
           @if (product().batchNumber) {
           <span
             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 text-ink-2 text-[11px] font-semibold">
@@ -89,7 +81,7 @@
       </div>
 
       <!-- Selected store card -->
-      <div class="p-3">
+      <div class="p-6" style="padding-top: 0;">
         @if (selectedRetailer(); as store) {
         <div class="flex items-start gap-3">
           <div class="w-9 h-9 rounded-lg bg-brand-light text-brand flex items-center justify-center shrink-0">
@@ -97,7 +89,7 @@
           </div>
           <div class="min-w-0">
             <h2 class="text-base font-bold text-ink leading-snug">
-              In stock at {{ store.name }}
+              {{ store.name }}
             </h2>
             @if (retailerArea()) {
             <p class="text-xs text-ink-2 mt-0.5">{{ retailerArea() }}</p>
@@ -120,14 +112,6 @@
           }
         </div>
 
-        <!-- Directions Link -->
-        <div class="mt-6 pt-5 border-t border-line">
-          <a [href]="mapsUrl()" target="_blank" rel="noopener" (click)="trackRetailerClick()"
-            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-line bg-surface text-ink text-xs font-semibold hover:border-ink-3 transition-colors">
-            Open in Google Maps
-            <span class="material-symbols-outlined text-sm">open_in_new</span>
-          </a>
-        </div>
         } @else {
         <div class="flex items-start gap-3 py-4">
           <div class="w-9 h-9 rounded-lg bg-stone-100 text-ink-3 flex items-center justify-center shrink-0">
@@ -353,8 +337,14 @@
     </div>
 
     <div class="mb-4">
-      <label class="field-label">Your name <span class="text-ink-3 font-normal">(optional)</span></label>
+      <label class="field-label">Your name</label>
       <input type="text" [(ngModel)]="reviewForm.author" maxlength="80" placeholder="e.g. Ada O."
+        class="w-full border border-line rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand" />
+    </div>
+
+    <div class="mb-4">
+      <label class="field-label">Email address</label>
+      <input type="email" [(ngModel)]="reviewForm.email" maxlength="254" placeholder="you@example.com"
         class="w-full border border-line rounded-lg px-3 py-2.5 text-sm outline-none focus:border-brand" />
     </div>
 

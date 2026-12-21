@@ -11,12 +11,11 @@ import { RouterModule } from '@angular/router';
         <!-- Left: Logo & Direct Store Context -->
         <div class="flex items-center gap-6">
           <a class="flex items-center gap-1.5 text-ink group" routerLink="/">
-            <span class="text-xl font-extrabold tracking-tighter">NIBO</span>
-            <span class="w-1.5 h-1.5 rounded-full bg-brand"></span>
+            <img src="images/logo.png" alt="nibo" class="h-8" style="height: 25px;">
           </a>
-          <div class="hidden sm:flex items-center gap-2 pl-4 border-l border-line text-xs text-ink-2">
+          <div class="hidden sm:flex items-center gap-2 border-l border-line text-xs text-ink-2">
             <span class="text-ink-3">/</span>
-            <span class="font-medium text-ink">{{ username }}</span>
+            <span class="font-medium text-ink" style="font-size: 14px; font-weight: 700;">{{ username }}</span>
           </div>
         </div>
 

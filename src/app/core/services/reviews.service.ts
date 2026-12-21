@@ -17,7 +17,7 @@ export class ReviewsService {
       .pipe(map(res => res.data ?? { reviews: [], total: 0, average_rating: 0 }));
   }
 
-  submitReview(username: string, productId: string, payload: { author?: string; rating: number; comment: string }): Observable<ReviewRecord> {
+  submitReview(username: string, productId: string, payload: { author: string; email: string; rating: number; comment: string }): Observable<ReviewRecord> {
     return this.http
       .post<ApiResponse<ReviewRecord>>(`${this.baseUrl}/storefront/${username}/products/${productId}`, payload)
       .pipe(map(res => {

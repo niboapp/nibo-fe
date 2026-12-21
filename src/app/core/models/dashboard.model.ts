@@ -8,6 +8,7 @@ export interface StatMetric {
 
 export interface VisitPoint {
   date: string;
+  visits: number;
   searches: number;
   retailerClicks: number;
 }
@@ -29,7 +30,6 @@ export interface ProductPerformanceCard {
   name: string;
   imageUrl?: string;
   totalVisits: number;
-  coveragePercent: number;
   growthPercent: number;
   productViews: number;
 }
@@ -42,6 +42,12 @@ export interface TrafficSourceSlice {
 
 export interface LgaVisit {
   lga: string;
+  visits: number;
+}
+
+// Country is an ISO 3166-1 alpha-2 code — display names resolved client-side
+export interface CountryVisit {
+  country: string;
   visits: number;
 }
 

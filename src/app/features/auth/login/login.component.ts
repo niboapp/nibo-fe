@@ -32,6 +32,13 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('expired') === '1') {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Session expired',
+        detail: 'Please log in again to continue.'
+      });
+    }
     const verified = this.route.snapshot.queryParamMap.get('verified');
     if (verified === 'true') {
       this.messageService.add({

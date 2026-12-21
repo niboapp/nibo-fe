@@ -104,7 +104,7 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   showReviewForm = signal<boolean>(false);
   reviewSubmitting = signal<boolean>(false);
   reviewError = signal<string>('');
-  reviewForm = { author: '', rating: 0, comment: '' };
+  reviewForm = { author: '', email: '', rating: 0, comment: '' };
 
   buyingOptions = signal<BuyingOptions>({});
 
@@ -212,7 +212,10 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
     }
 
     if (this.username()) {
-      this.telemetry.track(this.username(), EVENT.PRODUCT_VIEW, { productId: this.productId() });
+      this.telemetry.track(this.username(), EVENT.PRODUCT_VIEW, {
+        productId: this.productId(),
+        origin: this.telemetry.markEntry() ? 'direct' : 'storefront',
+      });
       this.loadReviews();
     }
   }
@@ -257,10 +260,19 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
       this.reviewError.set('Pick a star rating and write a short comment.');
       return;
     }
+    if (!this.reviewForm.author.trim() || !this.reviewForm.email.trim()) {
+      this.reviewError.set('Tell us your name and email address.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.reviewForm.email.trim())) {
+      this.reviewError.set('Enter a valid email address.');
+      return;
+    }
     this.reviewSubmitting.set(true);
     this.reviewsService
       .submitReview(this.username(), this.productId(), {
-        author: this.reviewForm.author.trim() || undefined,
+        author: this.reviewForm.author.trim(),
+        email: this.reviewForm.email.trim(),
         rating: this.reviewForm.rating,
         comment: this.reviewForm.comment.trim(),
       })
@@ -273,7 +285,7 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
           }));
           this.reviewSubmitting.set(false);
           this.showReviewForm.set(false);
-          this.reviewForm = { author: '', rating: 0, comment: '' };
+          this.reviewForm = { author: '', email: '', rating: 0, comment: '' };
         },
         error: err => {
           this.reviewSubmitting.set(false);

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, delay, map, of } from 'rxjs';
+import { Observable, delay, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.model';
 import { Product, ProductCategory, ProductRecord, ProductsPage } from '../models/product.model';
@@ -10,6 +10,14 @@ export interface ProductStats {
   totalProducts: number;
   totalQuantity: number;
   grossValue: number;
+}
+
+// reporting window shared by the telemetry endpoints — either a trailing
+// ?days= count or an explicit ?from=&to= YYYY-MM-DD range
+export interface DashWindow {
+  days?: number;
+  from?: string;
+  to?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -88,9 +96,18 @@ export class ProductsService {
       .pipe(map(() => void 0));
   }
 
-  // TODO(backend): no product-performance/analytics endpoint exists yet
-  getProductPerformance(): Observable<ProductPerformanceCard[]> {
-    return of([]);
+  // GET /v1/telemetry/product-performance — visits/views/growth per SKU over
+  // the window; days=7 gives the weekly WoW growth shown by default
+  getProductPerformance(w?: DashWindow): Observable<ProductPerformanceCard[]> {
+    let params = new HttpParams();
+    if (w?.from && w?.to) {
+      params = params.set('from', w.from).set('to', w.to);
+    } else {
+      params = params.set('days', String(w?.days ?? 7));
+    }
+    return this.http
+      .get<ApiResponse<ProductPerformanceCard[]>>(`${environment.apiUrl}/v1/telemetry/product-performance`, { params })
+      .pipe(map(res => res.data ?? []), delay(300));
   }
 }
 

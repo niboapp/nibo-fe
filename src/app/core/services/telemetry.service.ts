@@ -20,6 +20,9 @@ export interface EventMeta {
   query?: string;
   state?: string;
   lga?: string;
+  // origin distinguishes storefront-browsed product views from direct
+  // product-link landings — set by the product page, not by callers elsewhere
+  origin?: 'storefront' | 'direct';
 }
 
 interface Attribution {
@@ -30,6 +33,7 @@ interface Attribution {
 }
 
 const SESSION_KEY = 'nibo_sid';
+const ENTRY_KEY = 'nibo_entry';
 const GEO_TIMEOUT_MS = 4000;
 
 @Injectable({ providedIn: 'root' })
@@ -62,6 +66,7 @@ export class TelemetryService {
         product_id: meta.productId || undefined,
         retailer_id: meta.retailerId || undefined,
         query: meta.query || undefined,
+        origin: meta.origin || undefined,
         state: meta.state ?? geo.state,
         lga: meta.lga ?? geo.lga,
       })
@@ -75,8 +80,22 @@ export class TelemetryService {
   async trackVisit(username: string): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
 
+    this.markEntry();
     const geo = await this.resolveGeo();
     this.track(username, EVENT.STOREFRONT_VISIT, { state: geo?.state, lga: geo?.lga });
+  }
+
+  /**
+   * Claims the session's entry page — returns true exactly once per session
+   * (the first page load). Product pages use it to tag product_view events:
+   * entry page = landed on the product link directly ("direct"); any later
+   * product page = browsed there from the storefront ("storefront").
+   */
+  markEntry(): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    if (sessionStorage.getItem(ENTRY_KEY)) return false;
+    sessionStorage.setItem(ENTRY_KEY, '1');
+    return true;
   }
 
   private getSessionId(): string {

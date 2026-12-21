@@ -5,6 +5,8 @@ export interface ReviewRecord {
   product_id?: string;
   product_name?: string;
   author?: string;
+  // admin-only — the public storefront endpoint projects email out
+  email?: string;
   rating?: number;
   comment?: string;
   created_at?: string;

@@ -87,6 +87,7 @@ export class ReviewListComponent implements OnInit {
     if (!term) return items;
     return items.filter(r =>
       (r.author ?? '').toLowerCase().includes(term) ||
+      (r.email ?? '').toLowerCase().includes(term) ||
       (r.comment ?? '').toLowerCase().includes(term) ||
       (r.product_name ?? '').toLowerCase().includes(term)
     );
