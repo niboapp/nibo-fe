@@ -93,6 +93,8 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   product = signal<Product>(MOCK_PRODUCT);
 
   retailers = signal<StorefrontRetailer[]>([]);
+  retailersExpanded = signal<boolean>(true);
+  linkCopied = signal<boolean>(false);
   selectedIndex = signal<number>(0);
   selectedRetailer = computed<StorefrontRetailer | null>(
     () => this.retailers()[this.selectedIndex()] ?? null
@@ -222,6 +224,22 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
 
   trackBuyClick(): void {
     this.telemetry.track(this.username(), EVENT.BUY_CTA_CLICK, { productId: this.productId() });
+  }
+
+  async sharePage(): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: this.product().name, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      this.linkCopied.set(true);
+      setTimeout(() => this.linkCopied.set(false), 2000);
+    } catch {
+      // user dismissed the share sheet — nothing to do
+    }
   }
 
   trackRetailerClick(): void {
