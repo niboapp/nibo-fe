@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, PLATFORM_ID, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ProgressBarModule } from 'primeng/progressbar';
@@ -32,8 +32,8 @@ export interface OnboardingStatus {
   template: `
     @if (!dismissed) {
     <div class="card p-6 mb-6 relative">
-      <!-- Dismiss -->
-      <button type="button" (click)="dismiss()" title="Dismiss onboarding tracker"
+      <!-- Dismiss — only offered once every step is complete -->
+      <button *ngIf="status.isUnlocked" type="button" (click)="dismiss()" title="Dismiss onboarding tracker"
               class="absolute top-3 right-3 w-7 h-7 rounded-full flex items-center justify-center text-ink-3 hover:text-ink hover:bg-canvas transition-colors">
         <i class="pi pi-times text-xs"></i>
       </button>
@@ -218,7 +218,7 @@ export interface OnboardingStatus {
     />
   `
 })
-export class OnboardingTrackerComponent implements OnInit {
+export class OnboardingTrackerComponent {
   private static readonly DISMISS_KEY = 'nibo_onboarding_tracker_dismissed';
 
   @Input() organization?: Organization | null;
@@ -227,7 +227,6 @@ export class OnboardingTrackerComponent implements OnInit {
   @Output() updated = new EventEmitter<void>();
 
   showBuyingOptionsModal = false;
-  dismissed = false;
 
   private messageService = inject(MessageService);
   private platformId = inject(PLATFORM_ID);
@@ -273,16 +272,23 @@ export class OnboardingTrackerComponent implements OnInit {
     };
   }
 
-  ngOnInit(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      this.dismissed = localStorage.getItem(OnboardingTrackerComponent.DISMISS_KEY) === '1';
-    }
+  // scoped per organization — a global flag leaks across accounts on a
+  // shared browser, so a fresh signup would inherit a previous user's
+  // dismissal and never see the tracker
+  private get dismissKey(): string | null {
+    const id = this.organization?._id;
+    return id ? `${OnboardingTrackerComponent.DISMISS_KEY}:${id}` : null;
+  }
+
+  get dismissed(): boolean {
+    const key = this.dismissKey;
+    if (!key || !isPlatformBrowser(this.platformId)) return false;
+    return localStorage.getItem(key) === '1';
   }
 
   dismiss(): void {
-    this.dismissed = true;
-    if (isPlatformBrowser(this.platformId)) {
-      localStorage.setItem(OnboardingTrackerComponent.DISMISS_KEY, '1');
+    if (isPlatformBrowser(this.platformId) && this.dismissKey) {
+      localStorage.setItem(this.dismissKey as string, '1');
     }
   }
 
