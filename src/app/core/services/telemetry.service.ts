@@ -34,6 +34,7 @@ interface Attribution {
 
 const SESSION_KEY = 'nibo_sid';
 const ENTRY_KEY = 'nibo_entry';
+const ATTR_KEY = 'nibo_attr';
 const GEO_TIMEOUT_MS = 4000;
 
 @Injectable({ providedIn: 'root' })
@@ -41,7 +42,12 @@ export class TelemetryService {
   private http = inject(HttpClient);
   private platformId = inject(PLATFORM_ID);
 
-  private attribution: Attribution | null = null;
+  // Snapshot at construction — a tagged share param (?src=social) must be
+  // captured before geo prompts or route changes strip it from the URL, and
+  // kept for the whole tab session so a reload doesn't lose the channel.
+  private attribution: Attribution | null = isPlatformBrowser(this.platformId)
+    ? this.captureAttribution()
+    : null;
   private geoPromise: Promise<{ state?: string; lga?: string } | null> | null = null;
   private cachedGeo: { state?: string; lga?: string } | null = null;
 
@@ -107,18 +113,43 @@ export class TelemetryService {
     return id;
   }
 
-  // Capture once — query params may not survive Angular's internal navigation
   private getAttribution(): Attribution {
-    if (this.attribution) return this.attribution;
+    return this.attribution ?? this.captureAttribution();
+  }
+
+  // Session-scoped like session_id: first load of the tab session wins, so a
+  // social arrival keeps its channel across reloads and internal navigation.
+  private captureAttribution(): Attribution {
+    try {
+      const stored = sessionStorage.getItem(ATTR_KEY);
+      if (stored) return (this.attribution = JSON.parse(stored));
+    } catch {
+      // fall through to a fresh capture
+    }
 
     const params = new URLSearchParams(window.location.search);
-    this.attribution = {
-      referrer: document.referrer || '',
+    let referrer = document.referrer || '';
+    // An internal reload sends our own URL as the referrer — that isn't a
+    // referral, it's direct traffic re-entering.
+    try {
+      if (referrer && new URL(referrer).host === window.location.host) referrer = '';
+    } catch {
+      referrer = '';
+    }
+
+    const attribution: Attribution = {
+      referrer,
       src: params.get('src') || '',
       utm_source: params.get('utm_source') || '',
       utm_medium: params.get('utm_medium') || '',
     };
-    return this.attribution;
+    try {
+      sessionStorage.setItem(ATTR_KEY, JSON.stringify(attribution));
+    } catch {
+      // storage unavailable — in-memory attribution still works
+    }
+    this.attribution = attribution;
+    return attribution;
   }
 
   /**
