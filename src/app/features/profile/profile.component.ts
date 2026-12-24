@@ -116,6 +116,13 @@ export class ProfileComponent implements OnInit {
     this.loadProfile();
   }
 
+  // Shared storefront links carry ?src=social — social in-app browsers strip
+  // the referrer, so the tag is what lets the visit classify as social traffic.
+  copyStorefrontLink(): void {
+    const link = this.profile?.where2buyLink;
+    if (link) this.copyToClipboard(`${link}?src=social`);
+  }
+
   copyToClipboard(value: string): void {
     if (value && typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(value);

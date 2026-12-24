@@ -228,7 +228,9 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
 
   async sharePage(): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
-    const url = window.location.href;
+    // Tag the shared URL — social in-app browsers strip document.referrer, so
+    // an untagged click would look like direct traffic.
+    const url = `${window.location.origin}${window.location.pathname}?src=social`;
     try {
       if (navigator.share) {
         await navigator.share({ title: this.product().name, url });

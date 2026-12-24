@@ -229,7 +229,7 @@
             <input pInputText type="text" [value]="profile.where2buyLink" readonly
               class="flex-1 !text-[13px] !text-ink font-medium" />
             <p-button icon="pi pi-copy" [outlined]="true" severity="secondary"
-              (onClick)="copyToClipboard(profile.where2buyLink)" />
+              (onClick)="copyStorefrontLink()" />
             <a [href]="profile.where2buyLink" target="_blank"
               class="px-3 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold no-underline inline-flex items-center gap-1 transition-colors">
               <i class="pi pi-external-link"></i>
