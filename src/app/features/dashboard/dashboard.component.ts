@@ -25,7 +25,6 @@ import { orgCompleteness } from '../../core/services/profile.service';
 import {
   StatMetric, VisitPoint, StateVisit, DemandGapRow,
   ProductPerformanceCard, TrafficSourceSlice, TrafficPerformanceRow, LgaVisit, RetailerDiscoveryRow,
-  CountryVisit
 } from '../../core/models/dashboard.model';
 
 @Component({
@@ -43,7 +42,6 @@ export class DashboardComponent implements OnInit {
   stats: StatMetric[] = [];
   visitTrend: VisitPoint[] = [];
   stateVisits: StateVisit[] = [];
-  countryVisits: CountryVisit[] = [];
   demandGap: DemandGapRow[] = [];
   productPerformance: ProductPerformanceCard[] = [];
   trafficSources: TrafficSourceSlice[] = [];
@@ -90,7 +88,6 @@ export class DashboardComponent implements OnInit {
       stats: this.dashboardService.getStats(w),
       visitTrend: this.dashboardService.getVisitTrend(w),
       stateVisits: this.dashboardService.getStateVisits(w),
-      countryVisits: this.dashboardService.getCountryVisits(w),
       demandGap: this.dashboardService.getDemandGap(w),
       productPerformance: this.dashboardService.getProductPerformance(w),
       trafficSources: this.dashboardService.getTrafficSources(w),
@@ -101,7 +98,6 @@ export class DashboardComponent implements OnInit {
         this.stats = result.stats;
         this.visitTrend = result.visitTrend;
         this.stateVisits = result.stateVisits;
-        this.countryVisits = result.countryVisits;
         this.demandGap = result.demandGap;
         this.productPerformance = result.productPerformance;
         this.trafficSources = result.trafficSources;

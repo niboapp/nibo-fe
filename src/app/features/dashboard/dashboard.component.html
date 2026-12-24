@@ -30,7 +30,6 @@
   <p class="section-sub">Where your storefront visitors come from — click a country, then a state</p>
   <p-skeleton *ngIf="loading" height="260px" borderRadius="12px" />
   <app-geo-demand *ngIf="!loading"
-    [countryVisits]="countryVisits"
     [stateVisits]="stateVisits"
     [lgaVisits]="lgaVisits"
     [drilldownState]="drilldownState"

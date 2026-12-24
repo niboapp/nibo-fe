@@ -109,7 +109,6 @@ type GeoLevel = 'world' | 'country' | 'state';
   `
 })
 export class GeoDemandComponent implements OnInit, OnChanges, OnDestroy {
-  countryVisits = input<CountryVisit[]>([]);
   stateVisits = input<StateVisit[]>([]);
   lgaVisits = input<LgaVisit[]>([]);
   drilldownState = input<string | null>(null);
@@ -130,11 +129,8 @@ export class GeoDemandComponent implements OnInit, OnChanges, OnDestroy {
     return 'world';
   });
 
-  // Until historical events carry country_code, synthesize Nigeria from the
-  // state rollup so the world map isn't blank
+  // Use the same resolved-state snapshot for both levels.
   worldRows = computed<CountryVisit[]>(() => {
-    const countries = this.countryVisits();
-    if (countries.length) return countries;
     const ngTotal = this.stateVisits().reduce((sum, s) => sum + s.visits, 0);
     return ngTotal ? [{ country: 'NG', visits: ngTotal }] : [];
   });
@@ -244,7 +240,7 @@ export class GeoDemandComponent implements OnInit, OnChanges, OnDestroy {
       const rows = country === 'NG'
         ? this.stateVisits().map(s => [this.isoFor(s.state), s.visits])
         : [];
-      // A foreign country still renders its province outline with no data
+      if (!rows.length) { this.clearChart(); return; }
       data = g.arrayToDataTable([['State', 'Visits'], ...rows]);
       options = { ...CHART_BASE, region: country, resolution: 'provinces' };
     } else {
@@ -283,7 +279,7 @@ export class GeoDemandComponent implements OnInit, OnChanges, OnDestroy {
 
   private onRegionClick(region: string): void {
     if (this.level() === 'world') {
-      this.openCountry(region);
+      if (region === 'NG') this.openCountry(region);
       return;
     }
     // Provinces report ISO codes like 'NG-LA'; clicking a province in the
