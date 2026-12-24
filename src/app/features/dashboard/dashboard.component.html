@@ -139,7 +139,7 @@
 
   <div class="card p-6">
     <h2 class="text-[15px] font-bold m-0">Traffic Performance</h2>
-    <p class="section-sub">Which channel drives purchase intent</p>
+    <p class="section-sub">Storefront visits, product searches and buying or navigation clicks by channel</p>
     <ng-container *ngIf="loading">
       <p-skeleton *ngFor="let _ of [1,2,3,4]" height="2.25rem" styleClass="mb-3 block" />
     </ng-container>
@@ -147,6 +147,7 @@
       <ng-template pTemplate="header">
         <tr>
           <th pSortableColumn="source">Source <p-sortIcon field="source" /></th>
+          <th pSortableColumn="visits">Visits <p-sortIcon field="visits" /></th>
           <th pSortableColumn="searches">Searches <p-sortIcon field="searches" /></th>
           <th pSortableColumn="clicks">Clicks <p-sortIcon field="clicks" /></th>
           <th pSortableColumn="clickRate">Click Rate <p-sortIcon field="clickRate" /></th>
@@ -155,16 +156,17 @@
       <ng-template pTemplate="body" let-row>
         <tr>
           <td>{{ row.source }}</td>
+          <td>{{ row.visits | number }}</td>
           <td>{{ row.searches | number }}</td>
           <td>{{ row.clicks }}</td>
-          <td>{{ row.clickRate | number }}</td>
+          <td>{{ row.searches ? (row.clickRate | number) + '%' : '—' }}</td>
         </tr>
       </ng-template>
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="4" class="empty-state-rich">
+          <td colspan="5" class="empty-state-rich">
             <span class="empty-title">No traffic data yet</span>
-            <span class="empty-hint">Channel performance shows up once searches are tracked</span>
+            <span class="empty-hint">Channel performance appears when visits, searches or clicks are recorded.</span>
           </td>
         </tr>
       </ng-template>

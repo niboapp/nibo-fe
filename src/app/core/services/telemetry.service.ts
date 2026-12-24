@@ -117,17 +117,14 @@ export class TelemetryService {
     return this.attribution ?? this.captureAttribution();
   }
 
-  // Session-scoped like session_id: first load of the tab session wins, so a
-  // social arrival keeps its channel across reloads and internal navigation.
+  // Session-scoped like session_id: stored attribution covers reloads and
+  // internal navigation, but an explicit fresh signal — a tracking param or
+  // an external referrer — means a new arrival and always wins.
   private captureAttribution(): Attribution {
-    try {
-      const stored = sessionStorage.getItem(ATTR_KEY);
-      if (stored) return (this.attribution = JSON.parse(stored));
-    } catch {
-      // fall through to a fresh capture
-    }
-
     const params = new URLSearchParams(window.location.search);
+    const src = params.get('src') || '';
+    const utmSource = params.get('utm_source') || '';
+    const utmMedium = params.get('utm_medium') || '';
     let referrer = document.referrer || '';
     // An internal reload sends our own URL as the referrer — that isn't a
     // referral, it's direct traffic re-entering.
@@ -137,11 +134,20 @@ export class TelemetryService {
       referrer = '';
     }
 
+    if (!src && !utmSource && !utmMedium && !referrer) {
+      try {
+        const stored = sessionStorage.getItem(ATTR_KEY);
+        if (stored) return (this.attribution = JSON.parse(stored));
+      } catch {
+        // fall through to a fresh capture
+      }
+    }
+
     const attribution: Attribution = {
       referrer,
-      src: params.get('src') || '',
-      utm_source: params.get('utm_source') || '',
-      utm_medium: params.get('utm_medium') || '',
+      src,
+      utm_source: utmSource,
+      utm_medium: utmMedium,
     };
     try {
       sessionStorage.setItem(ATTR_KEY, JSON.stringify(attribution));
