@@ -162,9 +162,9 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
   originResolved = signal<boolean | null>(null);
 
   travelModeOptions: TravelModeOption[] = [
-    { mode: google.maps.TravelMode.DRIVING, icon: 'directions_car', label: 'Drive' },
-    { mode: google.maps.TravelMode.WALKING, icon: 'directions_walk', label: 'Walk' },
-    { mode: google.maps.TravelMode.TRANSIT, icon: 'directions_transit', label: 'Transit' },
+    { mode: 'DRIVING' as google.maps.TravelMode, icon: 'directions_car', label: 'Drive' },
+    { mode: 'WALKING' as google.maps.TravelMode, icon: 'directions_walk', label: 'Walk' },
+    { mode: 'TRANSIT' as google.maps.TravelMode, icon: 'directions_transit', label: 'Transit' },
   ];
 
   activeModeIcon = computed<string>(
@@ -194,7 +194,7 @@ export class StorefrontProductViewComponent implements OnInit, AfterViewInit {
     this.username.set(this.route.snapshot.paramMap.get('username') || '');
     this.productId.set(this.route.snapshot.paramMap.get('productId') || '');
 
-    const state = history.state as { product?: Product; organization?: Organization };
+    const state = (isPlatformBrowser(this.platformId) ? history.state ?? {} : {}) as { product?: Product; organization?: Organization };
     if (state.product?.id) {
       this.product.set(state.product);
     } else if (this.username() && this.productId()) {

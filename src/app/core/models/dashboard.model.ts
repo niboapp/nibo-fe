@@ -53,6 +53,7 @@ export interface CountryVisit {
 
 export interface TrafficPerformanceRow {
   source: string;
+  productViews: number;
   visits: number;
   searches: number;
   clicks: number;

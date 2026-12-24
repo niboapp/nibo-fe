@@ -50,6 +50,8 @@ export class TelemetryService {
     : null;
   private geoPromise: Promise<{ state?: string; lga?: string } | null> | null = null;
   private cachedGeo: { state?: string; lga?: string } | null = null;
+  private sessionId = '';
+  private entryClaimed = false;
 
   /**
    * Fire-and-forget event POST. Channel/source classification happens
@@ -87,7 +89,7 @@ export class TelemetryService {
     if (!isPlatformBrowser(this.platformId)) return;
 
     this.markEntry();
-    const geo = await this.resolveGeo();
+    const geo = await this.resolveGeo().catch(() => null);
     this.track(username, EVENT.STOREFRONT_VISIT, { state: geo?.state, lga: geo?.lga });
   }
 
@@ -99,18 +101,30 @@ export class TelemetryService {
    */
   markEntry(): boolean {
     if (!isPlatformBrowser(this.platformId)) return false;
-    if (sessionStorage.getItem(ENTRY_KEY)) return false;
-    sessionStorage.setItem(ENTRY_KEY, '1');
+    if (this.entryClaimed) return false;
+    this.entryClaimed = true;
+    try {
+      if (sessionStorage.getItem(ENTRY_KEY)) return false;
+      sessionStorage.setItem(ENTRY_KEY, '1');
+    } catch {
+      // Restricted WebViews can still track this document's entry in memory.
+    }
     return true;
   }
 
   private getSessionId(): string {
-    let id = sessionStorage.getItem(SESSION_KEY);
-    if (!id) {
-      id = crypto.randomUUID();
-      sessionStorage.setItem(SESSION_KEY, id);
+    if (this.sessionId) return this.sessionId;
+    try {
+      this.sessionId = sessionStorage.getItem(SESSION_KEY) || '';
+    } catch { /* Storage is optional for public telemetry. */ }
+    if (!this.sessionId) {
+      this.sessionId = globalThis.crypto.randomUUID?.() ??
+        Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      try {
+        sessionStorage.setItem(SESSION_KEY, this.sessionId);
+      } catch { /* Keep the ID in memory for subsequent events. */ }
     }
-    return id;
+    return this.sessionId;
   }
 
   private getAttribution(): Attribution {
@@ -122,14 +136,21 @@ export class TelemetryService {
   // an external referrer — means a new arrival and always wins.
   private captureAttribution(): Attribution {
     const params = new URLSearchParams(window.location.search);
-    const src = params.get('src') || '';
+    let src = params.get('src') || '';
     const utmSource = params.get('utm_source') || '';
     const utmMedium = params.get('utm_medium') || '';
     let referrer = document.referrer || '';
     // An internal reload sends our own URL as the referrer — that isn't a
     // referral, it's direct traffic re-entering.
     try {
-      if (referrer && new URL(referrer).host === window.location.host) referrer = '';
+      if (referrer) {
+        const from = new URL(referrer);
+        if (from.origin === window.location.origin) referrer = '';
+        if (!src && !utmSource && !utmMedium && from.protocol === 'android-app:' &&
+            ['com.instagram.android', 'com.facebook.katana', 'com.facebook.orca'].includes(from.hostname)) {
+          src = 'social';
+        }
+      }
     } catch {
       referrer = '';
     }
@@ -141,6 +162,9 @@ export class TelemetryService {
       } catch {
         // fall through to a fresh capture
       }
+      // A branded WebView is a fallback signal, not proof that a generic
+      // embedded browser came from social. Never send or persist the raw UA.
+      if (/\b(?:Instagram|FBAN|FBAV)\b/i.test(navigator.userAgent)) src = 'social';
     }
 
     const attribution: Attribution = {

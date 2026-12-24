@@ -22,7 +22,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
-  const token = localStorage.getItem('nibo_token');
+  let token: string | null;
+  try {
+    token = localStorage.getItem('nibo_token');
+  } catch {
+    // Public storefront requests must work when a WebView blocks storage.
+    // Protected endpoints still require a token on the server.
+    return next(req);
+  }
   if (!token) {
     return next(req);
   }
